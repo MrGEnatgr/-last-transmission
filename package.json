@@ -1,0 +1,30 @@
+{
+  "name": "dead-air",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace @dead-air/shared && concurrently -k -n SERVER,CLIENT -c yellow,green \"npm run dev --workspace @dead-air/server\" \"npm run dev --workspace @dead-air/client\"",
+    "dev:server": "npm run dev --workspace @dead-air/server",
+    "dev:client": "npm run dev --workspace @dead-air/client",
+    "start": "npm run build && concurrently -k -n SERVER,CLIENT -c yellow,green \"npm run start --workspace @dead-air/server\" \"npm run preview --workspace @dead-air/client\"",
+    "build": "npm run build --workspace @dead-air/shared && npm run build --workspace @dead-air/server && npm run build --workspace @dead-air/client",
+    "typecheck": "npm run build --workspace @dead-air/shared && npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@types/node": "^22.10.2",
+    "concurrently": "^9.1.0",
+    "jsdom": "^29.1.1",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
+  }
+}

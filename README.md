@@ -1,2 +1,248 @@
-# -last-transmission
-    An AI-driven psychological survival game set in Antarctica, powered by Step 5.
+# DEAD AIR
+
+**Studio Reserve Production**<br>
+Voice-driven psychological survival game for the StepUp Hackathon.
+
+> FOUR SURVIVORS. FIVE SIGNALS. ONE OF THEM IS LYING.
+
+## What is playable
+
+This repository contains the playable M2 survival scenario and the completed M2.5 first-person psychological-horror slice:
+
+- Atmospheric emergency communications workstation
+- Four independently playable survivors on channels 01–04
+- Channel 05 preserved as a post-contact Adrian Vale teaser
+- Hold-SPACE microphone input with Web Speech recognition
+- Always-available text fallback
+- Server-side Step 5 adapter with strict JSON Schema output
+- Clearly labeled mock adapter when credentials are absent
+- Deterministic facility graph, movement, hazards, injuries, shelter, and rescue countdown
+- Four-system power allocation and generator upgrades
+- Live SVG schematic, station events, rescue state, and qualitative survivor telemetry
+- Structured bounded memory, promises, deception, contradiction, and directional relationships
+- Browser speech synthesis with relay clicks, static, ambience, and receive ducking
+- Personnel archive reveal for Dr. Adrian Vale
+- Four-act progression, three endings, and event-sourced incident reports
+- Development demo mode and per-session AI/audio diagnostics
+- Clean scenario restart
+- First-person Relay 04 outpost at `?visual=relay`
+- Capsule collision, pointer lock with drag/keyboard fallback, flashlight, pause, and accessibility settings
+- Physical radio workstation, local power failure, breaker restoration, and Channel 05 reveal
+- Positional radio/environmental audio, both first-encounter branches, and real-input browser coverage
+
+## Requirements
+
+- Node.js 22 or newer (verified with Node 24.14.0)
+- npm 10 or newer
+- A modern Chromium browser for the most reliable Web Speech behavior
+- Optional: microphone and speakers/headphones
+
+## Launch locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173**.
+
+The API listens on **http://127.0.0.1:8787**.
+
+## Architecture
+
+DEAD AIR is a TypeScript npm workspace with three packages:
+
+- `shared/` — deterministic survivor simulation, schemas, public DTOs, replay, and incident reports.
+- `server/` — Node HTTP API, session authority, Step 5 and StepAudio adapters, rate limits, and diagnostics.
+- `client/` — React/Vite workstation, Web Audio radio stack, browser speech fallbacks, and the isolated Three.js Relay 04 route.
+
+The M2 backend remains authoritative for survivor state. Relay 04 power and encounter events are local and deterministic; the server validates relay restoration before revealing Channel 05. The default workstation, `?visual=3d`, and `?audition=1` remain available.
+
+## Production build
+
+```bash
+npm run build
+npm start
+```
+
+Open **http://localhost:4173**.
+
+## Step 5 credentials
+
+Without credentials the game runs in an explicitly labeled development mock mode. The UI and API always identify the active provider.
+
+To enable genuine Step 5:
+
+1. Create an API key at https://platform.stepfun.com/interface-key
+2. Complete any account verification required by StepFun.
+3. Copy `.env.example` to `.env`.
+4. Set:
+
+```dotenv
+STEPFUN_API_KEY=your_key_here
+STEPFUN_BASE_URL=https://api.stepfun.com/v1
+STEPFUN_MODEL=step-5
+AI_MODE=auto
+```
+
+5. Restart the server.
+
+The key is read only by the Node server. Never prefix it with `VITE_` or place it in client code.
+
+## Controls
+
+| Control | Action |
+| --- | --- |
+| Hold `SPACE` | Open microphone and record |
+| Release `SPACE` | Transmit the recognized speech |
+| `1`–`5` | Select a radio channel |
+| Text field + `SEND` | Accessibility and demo fallback |
+| `ESC` | Close the personnel archive |
+
+## Development routes
+
+Voice audition:
+
+```text
+http://localhost:5173/?audition=1
+```
+
+Experimental Three.js workstation:
+
+```text
+http://localhost:5173/?visual=3d
+```
+
+Three.js benchmark overlay:
+
+```text
+http://localhost:5173/?visual=3d&benchmark=1
+```
+
+First-person Relay 04 horror slice:
+
+```text
+http://localhost:5173/?visual=relay
+```
+
+Relay 04 benchmark overlay:
+
+```text
+http://localhost:5173/?visual=relay&benchmark=1
+```
+
+Relay controls: `WASD` move, mouse look, `Shift` hurry, `E` interact/leave workstation, `F` flashlight, `Q` half-turn, `Tab` workstation/text fallback, `1`–`5` channels while seated, hold `Space` PTT, `Esc` pause. Pointer-lock failure falls back to drag or arrow-key look.
+
+Accelerated development demo:
+
+```text
+http://localhost:5173/?demo=1
+```
+
+Guided demo with a longer rescue window:
+
+```text
+http://localhost:5173/?demo=1&speed=4&rescue=480
+```
+
+## Demo phrase
+
+After power-on, select channel 02 and say:
+
+> Mercer, go to the generator room. Keep this channel open.
+
+Then ask:
+
+> What do you remember?
+
+Channel 05 appears after the first meaningful Mercer exchange. Open the personnel archive to find Adrian Vale's death record. See [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for the full M2 demo.
+
+## Tests
+
+```bash
+npm test
+npm run typecheck
+npm run build
+npm run test:e2e
+```
+
+Playwright uses the running dev server when available and starts one automatically otherwise.
+
+## Current development status
+
+**M2.5 is implemented and locally verified.** The final gate passed:
+
+- Typecheck for shared, server, and client.
+- 192 unit tests across 49 files.
+- Production build.
+- Dependency audit with 0 vulnerabilities.
+- All 9 Chromium end-to-end flows sequentially, including both Relay 04 encounter branches at 1920×1080 and 1366×768.
+
+M3 has not been started. Live Step 5/StepAudio calls, RTX 2070 performance, human fear/motion-comfort testing, and production GLB/glTF art replacement remain open.
+
+## Gameplay screenshots
+
+Actual captured gameplay is stored in [docs/screenshots/](docs/screenshots/).
+
+### Relay 04 — M2.5
+
+| View | 1920×1080 | 1366×768 |
+|---|---|---|
+| Opening | [relay-initial-1920x1080.png](docs/screenshots/relay-initial-1920x1080.png) | [relay-initial-1366x768.png](docs/screenshots/relay-initial-1366x768.png) |
+| Workstation | [relay-workstation-1920x1080.png](docs/screenshots/relay-workstation-1920x1080.png) | [relay-workstation-1366x768.png](docs/screenshots/relay-workstation-1366x768.png) |
+| Blackout | [relay-blackout-1920x1080.png](docs/screenshots/relay-blackout-1920x1080.png) | [relay-blackout-1366x768.png](docs/screenshots/relay-blackout-1366x768.png) |
+| Emergency corridor | [relay-corridor-emergency-1920x1080.png](docs/screenshots/relay-corridor-emergency-1920x1080.png) | [relay-corridor-emergency-1366x768.png](docs/screenshots/relay-corridor-emergency-1366x768.png) |
+| Power restored | [relay-restored-1920x1080.png](docs/screenshots/relay-restored-1920x1080.png) | [relay-restored-1366x768.png](docs/screenshots/relay-restored-1366x768.png) |
+| Channel 05 | [relay-channel05-1920x1080.png](docs/screenshots/relay-channel05-1920x1080.png) | [relay-channel05-1366x768.png](docs/screenshots/relay-channel05-1366x768.png) |
+
+Additional M2 workstation, evacuation, voice-audition, and Three.js captures are in the same directory.
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [AI_INTEGRATION.md](AI_INTEGRATION.md)
+- [STEP_AUDIO_RESEARCH.md](STEP_AUDIO_RESEARCH.md)
+- [AUDIO_ARCHITECTURE.md](AUDIO_ARCHITECTURE.md)
+- [VOICE_CASTING.md](VOICE_CASTING.md)
+- [AUDIO_ASSET_MANIFEST.md](AUDIO_ASSET_MANIFEST.md)
+- [VISUAL_DIRECTION.md](VISUAL_DIRECTION.md)
+- [ASSET_MANIFEST.md](ASSET_MANIFEST.md)
+- [THREEJS_FEASIBILITY.md](THREEJS_FEASIBILITY.md)
+- [GAME_DESIGN.md](GAME_DESIGN.md)
+- [CHARACTER_BIBLE.md](CHARACTER_BIBLE.md)
+- [SURVIVOR_RELATIONSHIPS.md](SURVIVOR_RELATIONSHIPS.md)
+- [MEMORY_ARCHITECTURE.md](MEMORY_ARCHITECTURE.md)
+- [SURVIVAL_SIMULATION.md](SURVIVAL_SIMULATION.md)
+- [NARRATIVE_PROGRESSION.md](NARRATIVE_PROGRESSION.md)
+- [ENDINGS.md](ENDINGS.md)
+- [M2_TEST_REPORT.md](M2_TEST_REPORT.md)
+- [M25_IMPLEMENTATION.md](M25_IMPLEMENTATION.md)
+- [M25_REVIEW_REPORT.md](M25_REVIEW_REPORT.md)
+- [LEVEL_DESIGN.md](LEVEL_DESIGN.md)
+- [PLAYER_CONTROLLER.md](PLAYER_CONTROLLER.md)
+- [ENVIRONMENT_ART_DIRECTION.md](ENVIRONMENT_ART_DIRECTION.md)
+- [INTERACTION_SYSTEM.md](INTERACTION_SYSTEM.md)
+- [LIGHTING_PIPELINE.md](LIGHTING_PIPELINE.md)
+- [SPATIAL_AUDIO.md](SPATIAL_AUDIO.md)
+- [HORROR_DIRECTION.md](HORROR_DIRECTION.md)
+- [ASSET_REGISTRY.json](ASSET_REGISTRY.json)
+- [ASSET_PRODUCTION_REQUESTS.md](ASSET_PRODUCTION_REQUESTS.md)
+- [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)
+- [VISUAL_QA.md](VISUAL_QA.md)
+- [PLAYTEST_REPORT.md](PLAYTEST_REPORT.md)
+- [ROADMAP.md](ROADMAP.md)
+- [TESTING.md](TESTING.md)
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md)
+- [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md)
+
+## Current limitations
+
+- Genuine Step 5 calls require a user-supplied API key and were not live-tested in this environment.
+- Genuine StepAudio ASR/TTS calls require a funded StepFun key and were not live-tested in this environment.
+- Web Speech recognition availability varies by browser; text fallback is always present.
+- Browser speech synthesis cannot be routed through a Web Audio filter graph. The current radio treatment layers static, clicks, ducking, and per-character voice settings around speech.
+- Sessions are in memory and reset when the server restarts.
+- The original `?visual=3d` route remains an experimental greybox; `?visual=relay` is the M2.5 first-person slice.
+- Relay 04 uses procedural temporary art and has not been profiled on the target RTX 2070.
+- Browser speech fallback in Relay 04 is distance-attenuated and captioned, but not truly spatialized.
+- M2 implements the complete survival scenario but not the full M3 supernatural narrative.
