@@ -18,5 +18,7 @@
   "ledger": "01a2d2c3-1c51-7a5f-a3ec-2aea2bd9123e",
   "sconce": "01a2d2c3-4752-7a03-bbef-b5a23f959057",
   "fusebox": "01a2d2c4-872a-7ae2-8f31-3cc62943bcb6",
-  "porthole": "01a2d2c4-8420-79cd-b426-9ba26cd9cc36"
+  "porthole": "01a2d2c4-8420-79cd-b426-9ba26cd9cc36",
+  "fixture": "01a2d45a-9388-74aa-9327-692896c37ce6",
+  "internals": "01a2d45a-d9c0-7540-b9cd-36bf69b4fa81"
 }

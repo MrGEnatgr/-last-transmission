@@ -39,6 +39,7 @@ export interface V3SceneBuild {
 }
 
 const FILES: Record<string, string> = {
+  Fixture: 'Relay04-Fixture.glb', Internals: 'Relay04-Internals.glb',
   Window: 'Relay04-Window.glb', Exterior: 'Relay04-Exterior.glb', Lamp: 'Relay04-Lamp.glb',
   Door: 'Relay04-Door.glb', Bulkhead: 'Relay04-Bulkhead.glb', Breaker: 'Relay04-Breaker.glb',
   Flashlight: 'Relay04-Flashlight.glb', Logbook: 'Relay04-Logbook.glb', Keyboard: 'Relay04-Keyboard.glb',
@@ -94,41 +95,14 @@ interface BreakerInternals {
   update: (states: Record<CircuitId, CircuitState>) => void;
 }
 
-function buildBreakerInternals(): BreakerInternals {
-  const group = new THREE.Group(); group.name = 'breaker-internals';
-  const steel = new THREE.MeshStandardMaterial({ color: 0x5f6865, roughness: 0.58, metalness: 0.72 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x18201f, roughness: 0.78, metalness: 0.3 });
-  const copper = new THREE.MeshStandardMaterial({ color: 0xa86435, roughness: 0.38, metalness: 0.88 });
-  const ceramic = new THREE.MeshStandardMaterial({ color: 0xc8bfa2, roughness: 0.7, metalness: 0.02 });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x171b19, roughness: 0.92 });
-  const red = new THREE.MeshStandardMaterial({ color: 0x8f261d, roughness: 0.52 });
-  const board = new THREE.MeshStandardMaterial({ color: 0x294b3d, roughness: 0.72, metalness: 0.08 });
-  const addBox = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.name = name; mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
-  };
-  for (const x of [-0.265, 0.265]) addBox('mounting-rail', 0.025, 0.73, 0.025, x, 0, 0.205, steel);
-  for (const x of [-0.19, 0.19]) addBox('copper-busbar', 0.026, 0.61, 0.012, x, 0.01, 0.218, copper);
-  for (let index = 0; index < 6; index += 1) addBox(`terminal-${index}`, 0.062, 0.052, 0.035, -0.21 + index * 0.084, -0.34, 0.222, index % 2 ? ceramic : dark);
-  for (const x of [-0.22, -0.1]) {
-    addBox('fuse-holder', 0.052, 0.12, 0.04, x, 0.29, 0.22, ceramic);
-    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.075, 10), ceramic); fuse.position.set(x, 0.29, 0.247); group.add(fuse);
-  }
-  addBox('relay-a', 0.09, 0.11, 0.05, 0.2, 0.27, 0.225, dark);
-  addBox('relay-b', 0.09, 0.11, 0.05, 0.2, 0.13, 0.225, dark);
-  addBox('pcb', 0.14, 0.1, 0.012, -0.19, -0.16, 0.222, board);
-  for (let index = 0; index < 5; index += 1) addBox(`pcb-chip-${index}`, 0.018, 0.025, 0.01, -0.245 + index * 0.027, -0.16, 0.232, dark);
-  const meter = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 24), steel); meter.rotation.x = Math.PI / 2; meter.position.set(0, 0.32, 0.235); group.add(meter);
-  const meterFace = new THREE.Mesh(new THREE.CircleGeometry(0.043, 24), new THREE.MeshStandardMaterial({ color: 0xc8bd96, roughness: 0.8 })); meterFace.position.set(0, 0.32, 0.249); group.add(meterFace);
-  addBox('meter-needle', 0.004, 0.034, 0.004, 0.008, 0.33, 0.253, red).rotation.z = -0.55;
-  for (let index = 0; index < 5; index += 1) {
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.23 + index * 0.1, -0.31, 0.24), new THREE.Vector3(-0.25 + index * 0.11, -0.05, 0.25), new THREE.Vector3(-0.18 + index * 0.09, 0.18, 0.24)]);
-    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.006, 6), index % 2 ? red : rubber); group.add(wire);
-  }
-  for (const x of [-0.27, 0.27]) {
-    const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.045, 12), dark); gland.rotation.x = Math.PI / 2; gland.position.set(x, -0.39, 0.22); group.add(gland);
-  }
-  const plateMap = labelTexture(['DANGER', 'ISOLATE BEFORE RESET'], '#181914', '#c8a64e');
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.063), new THREE.MeshStandardMaterial({ map: plateMap, roughness: 0.76 })); plate.position.set(0, -0.245, 0.253); group.add(plate);
+function buildBreakerInternals(group: THREE.Group): BreakerInternals {
+  group.position.set(0.309, 0, -0.058);
+  group.rotation.y = Math.PI;
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+  });
   return { group, update(states) { for (const id of CIRCUIT_ORDER) (group.userData as Record<string, CircuitState>)[id] = states[id]; } };
 }
 
@@ -199,7 +173,6 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
   const breakerRoot = place('Breaker', 2.98, 1.45, 3.7, -Math.PI / 2);
   const breaker = bindBreaker(breakerRoot);
   breaker.cover.position.z += 0.1;
-  const internals = buildBreakerInternals(); internals.group.position.z = 0.025; breakerRoot.add(internals.group);
   const panelGlow = new THREE.PointLight(0xffc979, 0, 1.4, 2); panelGlow.position.set(0, 0, 0.38); breakerRoot.add(panelGlow);
   interactive('breaker', 'Open breaker cabinet', breaker.cover);
   const switches = breaker.switches as Record<CircuitId, THREE.Object3D>;
@@ -219,8 +192,22 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
   const emergencyFill = new THREE.PointLight(0x7797ad, 0, 6, 2); emergencyFill.position.set(0, 1.7, 5.7); scene.add(emergencyFill);
   const airlockLight = new THREE.PointLight(0x9bb8c8, 0, 4, 2); airlockLight.position.set(0, 2.1, 6.7); scene.add(airlockLight);
   const fifthGlow = new THREE.PointLight(0x7795c2, 0, 5, 2); fifthGlow.position.set(0, 2.2, 0.6); scene.add(fifthGlow);
-  const fixture = buildFluorescentFixture(); scene.add(fixture.group);
+  const fixture = buildFluorescentFixture(models.Fixture); scene.add(fixture.group);
   const refresh = dress(scene, models, renderer, ceilingFeed);
+  const internals = buildBreakerInternals(models.Internals); breaker.cover.add(internals.group);
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  for (const root of [fixture.group, internals.group]) {
+    root.updateMatrix();
+    root.matrixAutoUpdate = false;
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        for (const value of Object.values(material)) {
+          if (value instanceof THREE.Texture) value.anisotropy = anisotropy;
+        }
+      }
+    });
+  }
 
   const innerHatch = models.hatch.clone(true);
   innerHatch.rotation.y = -Math.PI / 2;
@@ -356,41 +343,30 @@ interface FluorescentFixture {
   setMode: (mode: RelayDisplayState['power'], elapsed: number) => void;
 }
 
-function buildFluorescentFixture(): FluorescentFixture {
-  const group = new THREE.Group(); group.name = 'fluorescent-fixture'; group.position.set(0, 2.88, 3);
-  const steel = new THREE.MeshStandardMaterial({ color: 0x59605a, roughness: 0.72, metalness: 0.62 });
-  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x222a29, roughness: 0.78, metalness: 0.55 });
-  const rust = new THREE.MeshStandardMaterial({ color: 0x6f3927, roughness: 0.9, metalness: 0.25 });
-  const diffuser = new THREE.MeshStandardMaterial({ color: 0xc7c2a2, roughness: 0.58, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
-  const tubeMaterials = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0xd7dfd5, emissive: 0xb8d8ff, emissiveIntensity: 1.6, roughness: 0.32 }));
-  const addBox = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.name = name; mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
-  };
-  addBox('housing-top', 1.72, 0.09, 0.42, 0, 0.06, 0, steel);
-  addBox('housing-left', 0.07, 0.16, 0.42, -0.825, -0.01, 0, steel);
-  addBox('housing-right', 0.07, 0.16, 0.42, 0.825, -0.01, 0, steel);
-  addBox('ballast-enclosure', 0.34, 0.13, 0.2, 0.48, 0.15, 0, darkSteel);
-  addBox('ballast-label', 0.22, 0.06, 0.006, 0.48, 0.15, 0.104, new THREE.MeshStandardMaterial({ color: 0xb6a46d, roughness: 0.8 }));
-  for (const x of [-0.62, 0.62]) {
-    addBox(`mount-${x}`, 0.08, 0.18, 0.08, x, 0.16, 0, darkSteel);
-    addBox(`bracket-${x}`, 0.16, 0.035, 0.54, x, 0.24, 0, rust);
-  }
-  for (const z of [-0.085, 0.085]) {
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.5, 16), tubeMaterials[z < 0 ? 0 : 1]);
-    tube.name = z < 0 ? 'tube-a' : 'tube-b'; tube.rotation.z = Math.PI / 2; tube.position.set(0, -0.055, z); group.add(tube);
-    for (const x of [-0.76, 0.76]) {
-      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.055, 12), darkSteel);
-      socket.rotation.z = Math.PI / 2; socket.position.set(x, -0.055, z); group.add(socket);
+function buildFluorescentFixture(group: THREE.Group): FluorescentFixture {
+  group.name = 'fluorescent-fixture';
+  group.position.set(0, 2.98, 3);
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.receiveShadow = true;
+    object.castShadow = object.name === 'housing-top';
+  });
+  const materialFor = (name: string) => {
+    const mesh = group.getObjectByName(name);
+    if (!(mesh instanceof THREE.Mesh) || !(mesh.material instanceof THREE.MeshStandardMaterial)) {
+      throw new Error('Missing fluorescent fixture material on ' + name);
     }
-  }
-  const diffuserMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.54, 0.34), diffuser); diffuserMesh.name = 'diffuser'; diffuserMesh.rotation.x = Math.PI / 2; diffuserMesh.position.y = -0.105; group.add(diffuserMesh);
-  for (let index = -4; index <= 4; index += 1) {
-    addBox(`cage-long-${index}`, 1.54, 0.012, 0.012, 0, -0.135, index * 0.038, darkSteel);
-  }
-  for (const x of [-0.72, -0.24, 0.24, 0.72]) addBox(`cage-cross-${x}`, 0.012, 0.012, 0.36, x, -0.14, 0, darkSteel);
-  const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.62, 10), darkSteel); conduit.position.set(0.72, 0.37, 0.12); group.add(conduit);
+    return mesh.material;
+  };
+  const tubeMaterials = ['tube-a', 'tube-b'].map(materialFor);
+  for (const material of tubeMaterials) material.emissive.setHex(0xb8d8ff);
+  const diffuser = materialFor('diffuser');
+  diffuser.transparent = true;
+  diffuser.opacity = 0.1;
+  diffuser.depthWrite = false;
+  diffuser.side = THREE.DoubleSide;
   const light = new THREE.SpotLight(0xc4dcff, 3.4, 7, 1.18, 0.72, 1.7);
-  light.position.set(0, -0.16, 0); light.target.position.set(0, -2.8, 0); light.castShadow = true;
+  light.position.set(0, -0.46, 0); light.target.position.set(0, -2.8, 0); light.castShadow = true;
   light.shadow.mapSize.set(1024, 1024); light.shadow.camera.near = 0.1; light.shadow.camera.far = 7; light.shadow.bias = -0.0004; light.shadow.normalBias = 0.015;
   group.add(light, light.target);
   return {

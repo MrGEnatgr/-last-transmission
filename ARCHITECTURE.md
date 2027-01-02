@@ -32,9 +32,9 @@ The V3 route shares the Relay URL with the earlier slice, so branch `integration
 | Area | V3 contract |
 | --- | --- |
 | Route | `/?visual=relay` |
-| External assets | 32 GLBs, 746,641 triangles, 53,116,600 bytes |
-| Embedded images | 70 |
-| Provenance | 20 Tripo provenance IDs in `ASSET_REGISTRY_V3.json` |
+| External assets | 34 GLBs, 773,527 triangles, 56,382,520 bytes |
+| Embedded images | 76 |
+| Provenance | 22 Tripo provenance IDs in `ASSET_REGISTRY_V3.json` |
 | Seated controls | `E` sit/stand, hold `Space` transmit, mouse look, `F` flashlight, `Escape` pause |
 | Circuit restoration | `MAIN` → `RADIO` → `HEAT` → `LIGHTS` |
 | Lighting states | normal, unstable, brownout, blackout, emergency, restored |
@@ -42,7 +42,7 @@ The V3 route shares the Relay URL with the earlier slice, so branch `integration
 
 The asset inventory is recorded in [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json), and V3 captures are in [docs/screenshots/v3/](docs/screenshots/v3/). Exact missing Tripo prompts remain production handoffs in [docs/V3_ASSET_PIPELINE.md](docs/V3_ASSET_PIPELINE.md).
 
-No Tripo, fal, or StepFun credentials were present for this integration. No new asset generation or live provider calls were made, and mock mode is explicitly labeled.
+The original integration had no provider credentials. This follow-up integrated two user-supplied, pre-generated Tripo production assets without regeneration or live provider calls. StepFun mock mode remains explicitly labeled.
 
 ## Legacy M2/M2.5 boundary
 
@@ -107,8 +107,8 @@ Recognition can use server StepAudio ASR or the Web Speech API and always expose
 
 ## Verification
 
-For V3, 219 unit tests pass, typecheck and build pass, `npm audit` reports 0 vulnerabilities, and the full Chromium E2E suite passed 11/11 across V3 and legacy regression flows.
+For V3, 221 unit tests pass, typecheck and build pass, `npm audit` reports 0 vulnerabilities, and the full Chromium E2E suite passed 12/12 across V3 and legacy regression flows.
 
-The measured V3 software-WebGL result is 1.7 FPS at 1920×1080 with a 672×378 internal buffer, 257 draw calls, and 607,711 triangles. Low, Medium, and High presets exist; High bloom and grain are disabled on the software renderer. RTX 2070 60 FPS is untested. See [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md).
+The measured V3 software-WebGL results at 1920×1080 with a 672×378 internal buffer are 1.6 FPS / 257 calls / 607,711 triangles in the starting view, 5.2 FPS / 44 calls / 282,772 triangles in the fixture view, and 5.0 FPS / 58 calls / 274,834 triangles in the open-breaker view. Low, Medium, and High presets exist; High bloom and grain are disabled on the software renderer. RTX 2070 60 FPS is untested. See [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md).
 
 Vitest covers simulation and server boundaries. The current Playwright result is recorded in [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md); legacy results remain documented in [M2_TEST_REPORT.md](M2_TEST_REPORT.md) and [M25_IMPLEMENTATION.md](M25_IMPLEMENTATION.md).

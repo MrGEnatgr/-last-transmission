@@ -9,30 +9,30 @@ This report separates verified V3 evidence from checks that remain open. It does
 
 | Area | Current V3 status |
 | --- | --- |
-| Full E2E | 11/11 Chromium tests passed across V3 and legacy regression flows |
+| Full E2E | 12/12 Chromium tests passed across V3 and legacy regression flows |
 | Tripo credentials | Not present |
 | fal credentials | Not present |
 | StepFun credentials | Not present |
 | New asset generation | Not performed |
 | Live provider calls | Not performed |
 | Mock mode | Explicitly labeled |
-| Software WebGL | 1.7 FPS at 1920×1080 |
+| Software WebGL | 1.6 FPS starting / 5.2 FPS fixture / 5.0 FPS open breaker at 1920×1080 |
 | RTX 2070 60 FPS | Untested |
-| Missing production prompts | Documented as handoffs, not completed generations |
+| Supplied production assets | Fixture and breaker internals integrated; usage-rights evidence still required |
 
 ## Provider and asset-generation boundary
 
-No Tripo, fal, or StepFun credentials were present. As a result, the V3 integration did not generate new assets or make live provider calls. Mock mode is explicitly labeled and must not be described as live provider output.
+The fixture and breaker internals were supplied as pre-generated Tripo assets and integrated without regeneration. No live provider calls were made. StepFun mock mode is explicitly labeled and must not be described as live provider output.
 
-The registry records 32 external GLBs, 746,641 triangles, 53,116,600 bytes, 70 embedded images, and 20 Tripo provenance IDs. Those provenance IDs are inventory metadata, not evidence of new generation during this integration.
+The registry records 34 external GLBs, 773,527 triangles, 56,382,520 bytes, 76 embedded images, and 22 Tripo provenance IDs. Those provenance IDs are inventory metadata, not evidence of live generation during this integration.
 
-The exact missing Tripo prompts remain in [V3_ASSET_PIPELINE.md](V3_ASSET_PIPELINE.md). They are production handoffs only.
+Tripo usage rights and license evidence are not bundled and must be checked in the Tripo account before release.
 
 ## Verification boundary
 
 Verified checks:
 
-- 219 unit tests pass.
+- 221 unit tests pass.
 - Typecheck passes.
 - Build passes.
 - `npm audit` reports 0 vulnerabilities.
@@ -46,7 +46,7 @@ Historical M2.5 E2E and performance results do not establish V3 results. See [M2
 
 ## Performance boundary
 
-The verified software-WebGL measurement is 1.7 FPS at 1920×1080 with a 672×378 internal buffer, 257 draw calls, and 607,711 triangles. Low, Medium, and High presets exist; High bloom and grain are disabled on the software renderer.
+The verified software-WebGL measurements at 1920×1080 with a 672×378 internal buffer are 1.6 FPS / 257 calls / 607,711 triangles in the starting view, 5.2 FPS / 44 calls / 282,772 triangles in the fixture view, and 5.0 FPS / 58 calls / 274,834 triangles in the open-breaker view. Low, Medium, and High presets exist; High bloom and grain are disabled on the software renderer.
 
 This measurement is not an RTX 2070 result. No target-hardware 60 FPS claim is made. See [PERFORMANCE_REPORT_V3.md](PERFORMANCE_REPORT_V3.md).
 

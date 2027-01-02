@@ -5,11 +5,11 @@
   "provenanceFile": "client/public/assets/relay-v3/provenance.json",
   "units": "meters",
   "generatedBy": "scripts/generate-v3-asset-registry.mjs",
-  "assetCount": 32,
+  "assetCount": 34,
   "totals": {
-    "byteSize": 53116600,
-    "triangles": 746641,
-    "embeddedImages": 70
+    "byteSize": 56382520,
+    "triangles": 773527,
+    "embeddedImages": 76
   },
   "assets": [
     {
@@ -221,6 +221,66 @@
       "usage": "Exterior beacon, mast, terrain, and distant station shell."
     },
     {
+      "filename": "Relay04-Fixture.glb",
+      "byteSize": 2247172,
+      "sha256": "75795db7ea96f40785c74123651107f6897804d754106417e7ac0663d6b9a74e",
+      "counts": {
+        "nodes": 4,
+        "meshes": 4,
+        "materials": 4
+      },
+      "triangles": 10386,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d459-6900-723d-8e88-4f5ca195ad48",
+          "sourceType": "bufferView",
+          "byteLength": 158503,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d459-6900-723d-8e88-4f5ca195ad48",
+          "sourceType": "bufferView",
+          "byteLength": 760946,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d459-6900-723d-8e88-4f5ca195ad48",
+          "sourceType": "bufferView",
+          "byteLength": 842014,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "housing-top"
+        },
+        {
+          "index": 1,
+          "name": "tube-a"
+        },
+        {
+          "index": 2,
+          "name": "tube-b"
+        },
+        {
+          "index": 3,
+          "name": "diffuser"
+        }
+      ],
+      "provenanceModelId": "01a2d45a-9388-74aa-9327-692896c37ce6",
+      "usage": "Tripo industrial fluorescent ceiling fixture with independent tube and diffuser controls."
+    },
+    {
       "filename": "Relay04-Flashlight.glb",
       "byteSize": 1903096,
       "sha256": "5718cfcd942301f57eb47f4ea6d3ca3f58af99342a84998de6dd9e3e6c33c256",
@@ -259,6 +319,54 @@
       ],
       "provenanceModelId": null,
       "usage": "Player-carried flashlight body, emitter, slider, cap, and cells."
+    },
+    {
+      "filename": "Relay04-Internals.glb",
+      "byteSize": 1018748,
+      "sha256": "1787c479feaa177a5b9d339a34fdf4b2dbcea6485e4cda456b7c59b464b8e59a",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 16500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d459-6ca5-77fc-bb21-f4fd7220c814",
+          "sourceType": "bufferView",
+          "byteLength": 45602,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d459-6ca5-77fc-bb21-f4fd7220c814",
+          "sourceType": "bufferView",
+          "byteLength": 109558,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d459-6ca5-77fc-bb21-f4fd7220c814",
+          "sourceType": "bufferView",
+          "byteLength": 134197,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "breaker-internals"
+        }
+      ],
+      "provenanceModelId": "01a2d45a-d9c0-7540-b9cd-36bf69b4fa81",
+      "usage": "Tripo breaker interior insert mounted to the inner cover; passive components remain fused."
     },
     {
       "filename": "Relay04-Keyboard.glb",

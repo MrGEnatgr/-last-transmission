@@ -2,7 +2,7 @@
 
 **Branch:** `integration/v3-environment`  
 **Route:** `/?visual=relay`  
-**Status:** New playable baseline; full Chromium E2E passed 11/11.
+**Status:** New playable baseline with supplied Tripo production fixture and breaker internals; full Chromium E2E passed 12/12.
 
 ## Baseline identity
 
@@ -60,20 +60,20 @@ This document records the identifiers only; it does not claim a particular input
 
 ## Provider mode
 
-No Tripo, fal, or StepFun credentials were present for the V3 integration. No new asset generation or live provider calls were made. Mock mode is explicitly labeled and must not be presented as a live provider result.
+Two pre-generated Tripo production assets were supplied for the fixture and breaker internals. They were integrated without regeneration. No live provider calls were made; StepFun mock mode is explicitly labeled and must not be presented as a live provider result.
 
 See [STEPFUN_INTEGRATION_REPORT.md](STEPFUN_INTEGRATION_REPORT.md) for the integration evidence and [LIMITATIONS_V3.md](LIMITATIONS_V3.md) for open checks.
 
 ## Asset and verification summary
 
-- 32 external GLBs
-- 746,641 triangles
-- 53,116,600 bytes
-- 70 embedded images
-- 20 Tripo provenance IDs
+- 34 external GLBs
+- 773,527 triangles
+- 56,382,520 bytes
+- 76 embedded images
+- 22 Tripo provenance IDs
 - Registry: [ASSET_REGISTRY_V3.json](../ASSET_REGISTRY_V3.json)
-- 219 unit tests pass
+- 221 unit tests pass
 - Typecheck passes
 - Build passes
 - `npm audit`: 0 vulnerabilities
-- Full Chromium E2E: 11/11 passed
+- Full Chromium E2E: 12/12 passed

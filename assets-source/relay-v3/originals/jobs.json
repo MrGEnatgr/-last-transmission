@@ -1,0 +1,18 @@
+[
+  {
+    "prompt": "Create a production-ready, metric-scale GLB of a worn late-1970s/early-1990s Antarctic research-station fluorescent ceiling fixture for a first-person horror game. The fixture is 1.72 meters wide, 0.42 meters deep, and approximately 0.44 meters high including ceiling brackets. It has a rectangular painted-steel housing, two exposed warm-white fluorescent tubes running left-to-right, recessed lamp sockets, a shallow removable diffuser, a dark steel wire guard, a rear ballast enclosure, two ceiling mounting brackets, aged fasteners, and a short conduit exit. Use restrained charcoal, faded olive, oxidized steel, yellowed plastic, and subtle edge wear; no heavy rust, no neon, no science-fiction styling, no branding, and no readable generated text. Model believable sheet-metal thickness, tube enamel, ceramic sockets, cable relief, and slight dust. Keep geometry under 12,000 triangles and textures at 2048 or lower. Use PBR materials. Preserve separate named nodes for housing-top, housing-left, housing-right, ballast-enclosure, tube-a, tube-b, diffuser, conduit, mounting brackets, sockets, and guard bars. Set meters, Y-up, floor/ceiling-mount pivot at the top center, and provide simple named collision proxies for the housing and brackets. The tubes and diffuser must be independently addressable for emissive lighting changes. No lights, cameras, animations, external URIs, or embedded executable data.",
+    "provider": "Tripo",
+    "date": "2027-01-01 America/Toronto",
+    "asset": "Fixture",
+    "model": "01a2d45a-9388-74aa-9327-692896c37ce6",
+    "task": "01a2d459-6900-723d-8e88-4f5ca195ad48"
+  },
+  {
+    "prompt": "Create a production-ready, metric-scale GLB component set for the open interior of a late-1970s/early-1990s industrial electrical breaker cabinet in an Antarctic research station. Fit the existing cabinet interior, approximately 0.61 meters wide, 0.84 meters high, and 0.18 meters deep. Include two vertical galvanized mounting rails, exposed copper busbars, six numbered terminal blocks, two ceramic fuse holders with cylindrical fuses, two industrial relays, a small green control PCB with discrete chips, an analog meter with a separate needle, five neatly routed insulated wires, two cable glands, and a worn yellow danger plate with no readable generated text. Use painted steel, dark steel, copper, ceramic, rubber, aged PCB, and muted warning yellow. Keep the layout serviceable and uncluttered, with believable spacing, fasteners, wire bends, and restrained dust; no excessive rust, no glowing electronics, no modern consumer components, no branding, and no science-fiction styling. Keep the complete set under 18,000 triangles and textures at 1024 or lower. Use PBR materials. Preserve separate named nodes for mounting-rail, copper-busbar, terminal-01 through terminal-06, fuse-holder, fuse, relay-a, relay-b, pcb, pcb-chip, meter, meter-face, meter-needle, wire, cable-gland, and danger-plate. Set meters and Y-up, with the cabinet interior center as the root pivot, front facing the existing cabinet opening. Provide separate simplified collision proxies only for the rails, meter, and large relays; wires and small components must be non-colliding. No lights, cameras, animations, external URIs, or embedded executable data.",
+    "provider": "Tripo",
+    "date": "2027-01-01 America/Toronto",
+    "asset": "Internals",
+    "model": "01a2d45a-d9c0-7540-b9cd-36bf69b4fa81",
+    "task": "01a2d459-6ca5-77fc-bb21-f4fd7220c814"
+  }
+]

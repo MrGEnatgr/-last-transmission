@@ -8,7 +8,7 @@
 
 1. Confirm the checkout is branch `integration/v3-environment`.
 2. Launch the game and open `/?visual=relay`.
-3. Confirm that mock mode is explicitly labeled. No Tripo, fal, or StepFun credentials were present for this integration, and no new asset generation or live provider calls were made.
+3. Confirm that StepFun mock mode is explicitly labeled. The fixture and breaker internals use supplied pre-generated Tripo assets; no regeneration or live provider calls were made.
 4. Do not describe the legacy M2.5 greybox as the V3 baseline.
 
 ## Controls to demonstrate
@@ -53,9 +53,9 @@ All captures below are in [docs/screenshots/v3/](screenshots/v3/).
 ## Claims that are safe to make
 
 - V3 is the new playable baseline on `integration/v3-environment`.
-- The registry contains 32 external GLBs, 746,641 triangles, 53,116,600 bytes, 70 embedded images, and 20 Tripo provenance IDs.
-- 219 unit tests pass; typecheck and build pass; `npm audit` reports 0 vulnerabilities.
-- Full Chromium E2E passed 11/11 across V3 and legacy regression flows.
+- The registry contains 34 external GLBs, 773,527 triangles, 56,382,520 bytes, 76 embedded images, and 22 Tripo provenance IDs.
+- 221 unit tests pass; typecheck and build pass; `npm audit` reports 0 vulnerabilities.
+- Full Chromium E2E passed 12/12 across V3 and legacy regression flows.
 - Mock mode is explicitly labeled.
 
 ## Claims to avoid

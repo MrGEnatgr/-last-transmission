@@ -36,15 +36,16 @@ This repository contains the legacy M2/M2.5 survival scenario and the V3 integra
 
 V3 is the new playable Relay baseline on `integration/v3-environment`. It uses the same `/?visual=relay` route, so the branch and the V3 documentation identify the integrated version; the M2.5 documents below describe the earlier greybox baseline.
 
-- 32 external GLBs containing 746,641 triangles and 53,116,600 bytes
-- 70 embedded images and 20 Tripo provenance IDs recorded in [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json)
+- 34 external GLBs containing 773,527 triangles and 56,382,520 bytes
+- 76 embedded images and 22 Tripo provenance IDs recorded in [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json)
+- Supplied Tripo production fixture and breaker internals replace the procedural versions
 - Seated controls: `E` sit/stand, hold `Space` transmit, mouse look, `F` flashlight, and `Escape` pause
 - Four circuits reset in order: `MAIN` → `RADIO` → `HEAT` → `LIGHTS`
 - Lighting states: normal, unstable, brownout, blackout, emergency, and restored
 - Two final outcomes: `answer-vale` and `cut-carrier`
-- No Tripo, fal, or StepFun credentials were present; no new asset generation or live provider calls were made, and mock mode is explicitly labeled
-- 219 unit tests pass; typecheck and build pass; `npm audit` reports 0 vulnerabilities
-- Full Chromium E2E: 11/11 passed across V3 and legacy regression flows
+- Two pre-generated Tripo assets were supplied and integrated without regeneration; no live provider calls were made, and StepFun mock mode is explicitly labeled
+- 221 unit tests pass; typecheck and build pass; `npm audit` reports 0 vulnerabilities
+- Full Chromium E2E: 12/12 passed across V3 and legacy regression flows
 
 See [GAMEPLAY_V3.md](docs/GAMEPLAY_V3.md), [STEPFUN_INTEGRATION_REPORT.md](docs/STEPFUN_INTEGRATION_REPORT.md), and [LIMITATIONS_V3.md](docs/LIMITATIONS_V3.md) for the V3 scope and open checks.
 
@@ -195,12 +196,12 @@ Playwright uses the running dev server when available and starts one automatical
 
 **V3 integration (`integration/v3-environment`):**
 
-- 219 unit tests pass.
+- 221 unit tests pass.
 - Typecheck and production build pass.
 - `npm audit` reports 0 vulnerabilities.
-- Full Chromium E2E: 11/11 passed serially across two runs (3 V3 flows + 8 regression flows).
+- Full Chromium E2E: 12/12 passed serially across three runs (4 focused relay/asset flows + 3 V3 flows + 5 M2/workstation flows).
 - Production smoke: built app served on 4173/8787 and started the Relay route with zero browser errors.
-- Software WebGL measured 1.7 FPS at 1920×1080 with a 672×378 internal buffer, 257 draw calls, and 607,711 triangles.
+- Software WebGL measured 1.6 FPS in the starting view, 5.2 FPS in the fixture view, and 5.0 FPS in the open-breaker view at 1920×1080 with a 672×378 internal buffer.
 - RTX 2070 60 FPS is untested. See [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md).
 
 **Legacy M2.5 verification (historical):** The earlier greybox baseline passed:
@@ -244,6 +245,7 @@ V3 captures are stored in [docs/screenshots/v3/](docs/screenshots/v3/). The [192
 - [DEMO_WALKTHROUGH_V3.md](docs/DEMO_WALKTHROUGH_V3.md)
 - [LIMITATIONS_V3.md](docs/LIMITATIONS_V3.md)
 - [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md)
+- [TRIPO_PRODUCTION_INTEGRATION.md](docs/TRIPO_PRODUCTION_INTEGRATION.md)
 - [V3_ASSET_PIPELINE.md](docs/V3_ASSET_PIPELINE.md)
 - [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json)
 - [V3 screenshots](docs/screenshots/v3/)
@@ -288,10 +290,10 @@ V3 captures are stored in [docs/screenshots/v3/](docs/screenshots/v3/). The [192
 
 ## Current limitations
 
-- V3 had no Tripo, fal, or StepFun credentials available, so no new asset generation or live provider calls were performed; mock mode is explicitly labeled.
-- Full Chromium E2E passed 11/11; see [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md).
-- Software WebGL measured 1.7 FPS at 1920×1080; RTX 2070 60 FPS remains untested.
-- The exact missing Tripo prompts are handoffs in [docs/V3_ASSET_PIPELINE.md](docs/V3_ASSET_PIPELINE.md), not completed generations.
+- The two Tripo production assets were supplied pre-generated and integrated without regeneration; no live provider calls were performed, and StepFun mock mode is explicitly labeled.
+- Tripo usage rights and license evidence are not bundled and must be checked before release.
+- Full Chromium E2E passed 12/12; see [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md).
+- Software WebGL measured 1.6 FPS in the starting view, 5.2 FPS in the fixture view, and 5.0 FPS in the open-breaker view at 1920×1080; RTX 2070 60 FPS remains untested.
 - The original `?visual=3d` route remains an experimental greybox. The earlier `?visual=relay` M2.5 procedural baseline is legacy; V3 is the new playable baseline on `integration/v3-environment`.
 - Web Speech recognition availability varies by browser; text fallback is always present.
 - Browser speech synthesis cannot be routed through a Web Audio filter graph. The current radio treatment layers static, clicks, ducking, and per-character voice settings around speech.

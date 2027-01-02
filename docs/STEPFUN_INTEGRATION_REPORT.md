@@ -41,15 +41,15 @@ The V3 registry records:
 
 | Metric | Verified value |
 | --- | ---: |
-| External GLBs | 32 |
-| Triangles | 746,641 |
-| GLB bytes | 53,116,600 |
-| Embedded images | 70 |
-| Tripo provenance IDs | 20 |
+| External GLBs | 34 |
+| Triangles | 773,527 |
+| GLB bytes | 56,382,520 |
+| Embedded images | 76 |
+| Tripo provenance IDs | 22 |
 
 Source of record: [ASSET_REGISTRY_V3.json](../ASSET_REGISTRY_V3.json).
 
-The 20 provenance IDs are recorded metadata. They are not evidence that new Tripo generation occurred during this integration.
+The 22 provenance IDs are recorded metadata. The two newest assets were supplied pre-generated and integrated without regeneration; they are not evidence of live provider calls during this integration.
 
 ## Production handoff
 
@@ -61,11 +61,11 @@ Screenshots are stored in [docs/screenshots/v3/](screenshots/v3/).
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 219 pass |
+| Unit tests | 221 pass |
 | Typecheck | Pass |
 | Build | Pass |
 | `npm audit` | 0 vulnerabilities |
-| Full Chromium E2E | 11/11 passed across V3 and legacy regression flows |
+| Full Chromium E2E | 12/12 passed across V3 and legacy regression flows |
 | Production smoke | Built app served on 4173/8787; Relay route started with zero browser errors |
 
 The current browser result is recorded in [TEST_RESULTS_V3.md](TEST_RESULTS_V3.md). See [LIMITATIONS_V3.md](LIMITATIONS_V3.md) for remaining provider and hardware checks.

@@ -4,7 +4,7 @@
 
 The V3 scene loads the GLBs in `client/public/assets/relay-v3/` through `GLTFLoader` in `client/src/relay/V3Scene.ts`. The registry generator inspects those local files directly. It does not call a model provider, decode textures with a library, or modify the GLBs.
 
-No new Tripo generation was performed because the required credentials are not available. The prompts below are production handoffs only; they have not been submitted and consumed no credits.
+The original V3 integration did not generate assets. This follow-up integrated two user-supplied, pre-generated Tripo production assets without regeneration or live provider calls. Their raw sources, prompts, task IDs, checksums, and conversion tools are preserved under `assets-source/relay-v3/`.
 
 ## Reproduce the registry
 
@@ -80,11 +80,13 @@ Before publishing a derivative:
 5. Profile triangles, draw calls, texture memory, load time, and frame time on the target browser/GPU.
 6. Regenerate `ASSET_REGISTRY_V3.json` and retain the validation result with the production record.
 
-## Prioritized missing production prompts
+## Supplied production assets
+
+The former P0/P1 requests are now fulfilled by the supplied kit. The exact prompts remain in `assets-source/relay-v3/originals/jobs.json`; they must not be resubmitted for this integration.
 
 ### P0 — Industrial fluorescent ceiling fixture
 
-Target: approximately 1.72 m wide × 0.42 m deep, with the existing ceiling mount height and two parallel tubes. This replaces the procedural fixture built by `buildFluorescentFixture()`.
+Supplied as `Relay04-Fixture.glb`; integrated at the existing top mount `(0, 2.98, 3)` with independent `tube-a`, `tube-b`, and `diffuser` controls.
 
 ```text
 Create a production-ready, metric-scale GLB of a worn late-1970s/early-1990s Antarctic research-station fluorescent ceiling fixture for a first-person horror game. The fixture is 1.72 meters wide, 0.42 meters deep, and approximately 0.44 meters high including ceiling brackets. It has a rectangular painted-steel housing, two exposed warm-white fluorescent tubes running left-to-right, recessed lamp sockets, a shallow removable diffuser, a dark steel wire guard, a rear ballast enclosure, two ceiling mounting brackets, aged fasteners, and a short conduit exit. Use restrained charcoal, faded olive, oxidized steel, yellowed plastic, and subtle edge wear; no heavy rust, no neon, no science-fiction styling, no branding, and no readable generated text. Model believable sheet-metal thickness, tube enamel, ceramic sockets, cable relief, and slight dust. Keep geometry under 12,000 triangles and textures at 2048 or lower. Use PBR materials. Preserve separate named nodes for housing-top, housing-left, housing-right, ballast-enclosure, tube-a, tube-b, diffuser, conduit, mounting brackets, sockets, and guard bars. Set meters, Y-up, floor/ceiling-mount pivot at the top center, and provide simple named collision proxies for the housing and brackets. The tubes and diffuser must be independently addressable for emissive lighting changes. No lights, cameras, animations, external URIs, or embedded executable data.
@@ -92,7 +94,7 @@ Create a production-ready, metric-scale GLB of a worn late-1970s/early-1990s Ant
 
 ### P1 — Breaker interior components
 
-Target: a component set fitting inside the existing west-facing breaker cabinet, with the current cover, handle, switches, and indicator lamps remaining separate and interactive. This replaces the procedural interior assembled by `buildBreakerInternals()`.
+Supplied as `Relay04-Internals.glb`; attached to the inner cover at `(0.309, 0, -0.058)` and rotated π about Y. The original cover, four switches, and indicator lamps remain separate and interactive.
 
 ```text
 Create a production-ready, metric-scale GLB component set for the open interior of a late-1970s/early-1990s industrial electrical breaker cabinet in an Antarctic research station. Fit the existing cabinet interior, approximately 0.61 meters wide, 0.84 meters high, and 0.18 meters deep. Include two vertical galvanized mounting rails, exposed copper busbars, six numbered terminal blocks, two ceramic fuse holders with cylindrical fuses, two industrial relays, a small green control PCB with discrete chips, an analog meter with a separate needle, five neatly routed insulated wires, two cable glands, and a worn yellow danger plate with no readable generated text. Use painted steel, dark steel, copper, ceramic, rubber, aged PCB, and muted warning yellow. Keep the layout serviceable and uncluttered, with believable spacing, fasteners, wire bends, and restrained dust; no excessive rust, no glowing electronics, no modern consumer components, no branding, and no science-fiction styling. Keep the complete set under 18,000 triangles and textures at 1024 or lower. Use PBR materials. Preserve separate named nodes for mounting-rail, copper-busbar, terminal-01 through terminal-06, fuse-holder, fuse, relay-a, relay-b, pcb, pcb-chip, meter, meter-face, meter-needle, wire, cable-gland, and danger-plate. Set meters and Y-up, with the cabinet interior center as the root pivot, front facing the existing cabinet opening. Provide separate simplified collision proxies only for the rails, meter, and large relays; wires and small components must be non-colliding. No lights, cameras, animations, external URIs, or embedded executable data.
