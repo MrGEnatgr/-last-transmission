@@ -1,48 +1,50 @@
-# DEAD AIR M2.5 — Spatial Audio
+# DEAD AIR M4 — Spatial Audio
 
-**Implementation:** `client/src/audio/RadioAudio.ts`, `client/src/relay/RelayStation.tsx`
+**Branch:** `feature/m4-psychological-horror`
 
-## Bus architecture
+## Design
 
-| Bus | Contents |
-|---|---|
-| Radio | Generated dialogue buffers, radio static, positional radio source |
-| Ambience | 60/120 Hz hum and filtered wind |
-| Equipment | Breaker, telephone, lamp, cassette |
-| Footsteps | Short filtered noise bursts; floor/metal zone approximation |
-| Horror | Low restrained pulse for the separation beat |
-| Breathing | Intermittent filtered noise when stationary |
-| UI/SFX | Relay clicks and interface feedback |
+Headphones are the primary reference, but every cue must remain intelligible on speakers. The mix uses restrained HRTF positioning, inverse-distance attenuation, conservative occlusion filtering and dialogue ducking rather than exaggerated stereo panning.
 
-All buses connect to a master gain. The radio bus passes through a low-pass filter and HRTF `PannerNode` before the master. Ambience, equipment, footsteps, horror, breathing, and UI remain non-positional in this slice.
+## Buses
 
-## Radio source and listener
+The M4 mixer separates:
 
-- Radio emitter world position: approximately `(3.62, 1.20, 0.57)` at the physical transceiver.
-- Listener follows the first-person camera position and orientation every frame.
-- Distance uses inverse rolloff with a 1 m reference distance.
-- Occlusion is tested at 5 Hz with a ray from camera to radio against scene occluders.
-- Occluded radio is attenuated and low-passed to approximate sound through architecture.
-- Browser speech fallback cannot be routed through Web Audio. It uses distance/occlusion-aware volume plus captions and is not claimed as true spatial audio.
+- Master
+- Environment
+- Weather
+- Electrical equipment
+- Radio
+- Survivor dialogue
+- Player movement
+- Physical interactions
+- Horror encounters
+- Accessibility cues
 
-## Mix behavior
+Each bus has an independent normalized volume. Master passes through a limiter to control unpredictable peaks.
 
-- Ambience ducks while radio speech is active.
-- Radio static is signal-dependent during generated-audio playback.
-- Breaker, phone, lamp, and cassette have distinct procedural equipment cues.
-- Footsteps trigger from controller distance, not wall-clock timers.
-- Breathing is sparse and only plays when stationary.
-- The horror pulse is a single low transition cue, not a continuous score.
+## Spatial sources
 
-## Provider honesty
+The camera updates the Web Audio listener position and forward vector every frame. Radio audio uses a fixed physical emitter on the workstation. Environmental and encounter one-shots accept world-space positions, distance attenuation and occlusion values. Identical one-shots are gated so repeated triggers cannot stack into an uncontrolled wall of noise.
 
-- Mock mode is labeled and does not fabricate live StepAudio results.
-- Generated StepAudio buffers use the positional path when available.
-- Browser speech and subtitles remain available when ASR/TTS providers fail.
-- Live StepAudio latency, cancellation, and headphone positioning require funded credentials and human testing.
+## Procedural effects
 
-## Verification
+M4 procedural effects include knocks, footsteps behind the player, metal contraction, ballast ignition, radio open/close, chair and cabinet movement, flashlight handling, breathing-channel texture and wind pressure.
 
-- Automated tests cover provider/fallback behavior and encounter progression.
-- Real-input browser runs produce no audio-graph console errors.
-- Spatial perception, mix balance, and headphone translation are not claimed from headless tests.
+These are authored procedural sound-design cues, not production recordings. Major encounter dialogue should use StepAudio when authorized and available; browser speech remains a labeled fallback.
+
+## Environmental responsiveness
+
+`EnvironmentalDynamics` couples fixture tubes, ballast vibration, desk-lamp instability, storm intensity, antenna activity and radio interference to the existing electrical state. `EnvironmentalEventScheduler` emits sparse environmental cues with cooldowns. Reduced-motion mode suppresses sharp visual instability and vibration.
+
+## Accessibility
+
+Essential information is also presented through subtitles, dialogue text and optional directional captions. Hearing is never the only channel for a required objective or choice. Individual master, dialogue and category volumes are exposed through the audio mixer API and settings UI.
+
+## Lifecycle
+
+Audio contexts, sources, filters, panners and buffers are stopped/disconnected on cancellation and disposal. Pause freezes encounter/environment scheduling and suspends or cancels speech according to the existing session lifecycle. Queued dialogue is ordered and stale provider responses are discarded.
+
+## Verification limits
+
+Live StepAudio ASR/TTS, headphone spatialization, speaker translation and perceived mix balance require human/provider verification. Automated tests validate graph structure, bus routing, attenuation, occlusion, overlap gating and disposal; they do not prove the game is frightening or that the mix is subjectively correct.

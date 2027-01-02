@@ -18,6 +18,8 @@ import { bindRadio } from './v3/bindRadio.mjs';
 import { CircuitPanel, CIRCUIT_ORDER } from './CircuitPanel.js';
 import type { CircuitId, CircuitState } from './CircuitPanel.js';
 import type { RelayDisplayState } from './Displays.js';
+import { EnvironmentalDynamics } from './EnvironmentalDynamics.js';
+import type { EnvironmentalSample } from './EnvironmentalDynamics.js';
 
 export interface V3SceneBuild {
   scene: THREE.Scene;
@@ -31,6 +33,11 @@ export interface V3SceneBuild {
   isBreakerOpen: () => boolean;
   setFlashlight: (on: boolean) => void;
   setSeated: (seated: boolean) => void;
+  setReducedMotion: (reduced: boolean) => void;
+  getEnvironmentalSample: () => EnvironmentalSample;
+  setWindowPresence: (active: boolean) => void;
+  setChairShift: (active: boolean) => void;
+  setRadioException: (active: boolean) => void;
   setQuality: (quality: 'low' | 'medium' | 'high') => void;
   resize: (width: number, height: number) => void;
   update: (dt: number, elapsed: number, state: RelayDisplayState) => void;
@@ -166,6 +173,19 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
   const windowFrame = place('Window', 0, 2.03, 0);
   const exterior = place('Exterior', 0, 2.03, 0);
   const weather = bindWindow(windowFrame, exterior);
+  const presenceMaterial = new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 1, transparent: true, opacity: 0, depthWrite: false });
+  const windowPresence = new THREE.Group();
+  windowPresence.name = 'window-presence';
+  const presenceHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), presenceMaterial);
+  presenceHead.position.y = 1.72;
+  const presenceTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.72, 4, 10), presenceMaterial);
+  presenceTorso.position.y = 1.16;
+  const presenceLegs = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.66, 4, 8), presenceMaterial);
+  presenceLegs.position.y = 0.48;
+  windowPresence.add(presenceHead, presenceTorso, presenceLegs);
+  windowPresence.position.set(1.35, 0, -8.5);
+  windowPresence.visible = false;
+  scene.add(windowPresence);
   const doorRoot = interactive('door', 'Inspect airlock', place('Door', 0, 0, 5.94, Math.PI));
   const door = bindDoor(doorRoot);
   const bulkhead = bindBulkhead(place('Bulkhead', 0, 2.57, 5.83, Math.PI));
@@ -248,6 +268,14 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
   let doorAmount = 0;
   let quality: 'low' | 'medium' | 'high' = 'medium';
   let seated = false;
+  let reducedMotion = false;
+  let stormGust = false;
+  let windowPresenceTarget = 0;
+  let windowPresenceAmount = 0;
+  let chairShiftTarget = 0;
+  let radioException = false;
+  const environmentalDynamics = new EnvironmentalDynamics();
+  let environmentalSample = environmentalDynamics.sample('normal', 0);
   let displayAccumulator = 0;
   let restoredAt = -1;
   const gl = renderer.getContext();
@@ -269,7 +297,7 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
     const powered = state.power === 'normal' || state.power === 'restored';
     const c = screen.context; c.fillStyle = '#031810'; c.fillRect(0, 0, 640, 460); c.fillStyle = '#81ffc4'; c.textAlign = 'center';
     c.font = 'bold 44px monospace'; c.fillText('VESPER   /   04', 320, 88); c.strokeStyle = '#75e3ab'; c.lineWidth = 4; c.strokeRect(64, 130, 512, 181);
-    c.font = '32px monospace'; c.fillText(powered ? 'RELAY  •  ONLINE' : 'RELAY  •  OFFLINE', 320, 208);
+    c.font = '32px monospace'; c.fillText(radioException ? 'CARRIER  •  UNKNOWN' : powered ? 'RELAY  •  ONLINE' : 'RELAY  •  OFFLINE', 320, 208);
     c.fillText(state.channel === '05' ? 'CH 05   /   UNKNOWN' : `CH ${state.channel}   /   MERCER`, 320, 269);
     c.fillText(state.channel === '05' ? '7.132 MHz' : `${state.frequency.toFixed(3)} MHz`, 320, 390); screen.texture.needsUpdate = true;
     const f = frequency.context; f.fillStyle = '#1a0e04'; f.fillRect(0, 0, 512, 128); f.fillStyle = '#ffb544'; f.font = 'bold 82px monospace'; f.fillText(state.channel === '05' ? '7.132' : state.frequency.toFixed(3), 45, 96); frequency.texture.needsUpdate = true;
@@ -286,6 +314,11 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
     isBreakerOpen() { return coverAmount > 0.95; },
     setFlashlight(on) { flashlightRoot.visible = on; flashlight.setPower(on); },
     setSeated(next) { seated = next; },
+    setReducedMotion(next) { reducedMotion = next; },
+    getEnvironmentalSample() { return environmentalSample; },
+    setWindowPresence(active) { windowPresenceTarget = active ? 0.72 : 0; windowPresence.visible = active || windowPresenceAmount > 0.01; },
+    setChairShift(active) { chairShiftTarget = active ? 0.14 : 0; },
+    setRadioException(active) { radioException = active; },
     setQuality(next) {
       quality = next;
       bloom.enabled = next === 'high' && !softwareRenderer;
@@ -304,17 +337,24 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
     update(dt, elapsed, state) {
       if (state.power === 'restored' && restoredAt < 0) restoredAt = elapsed;
       const lightingElapsed = restoredAt < 0 ? elapsed : elapsed - restoredAt;
-      fixture.setMode(state.power, lightingElapsed);
+      environmentalSample = environmentalDynamics.sample(state.power, elapsed, reducedMotion);
+      fixture.setMode(state.power, lightingElapsed, environmentalSample);
       const powered = state.power === 'normal' || state.power === 'restored';
-      ceilingFeed.visible = powered; warm.visible = powered; lamp.power(powered, powered); crt.power(powered); crtGlow.intensity = powered ? 1.4 : 0.25;
+      ceilingFeed.visible = powered; warm.visible = powered; lamp.power(powered, powered); lamp.light.intensity = 3.6 * (1 - environmentalSample.lampInstability * 0.35); crt.power(powered); crtGlow.intensity = powered ? 1.4 - environmentalSample.interference * 0.35 : 0.25;
       hemi.intensity = state.power === 'emergency' ? 0.3 : powered ? 0.48 : 0.16;
       bulkhead.set(state.power === 'emergency' ? 1 : powered ? 0.18 : 0.55);
       emergencyFill.intensity = state.power === 'emergency' ? 1.5 : state.power === 'blackout' ? 0.45 : 0;
       airlockLight.intensity = shutterOpen ? 1.8 : 0;
       fifthGlow.intensity = state.channel === '05' ? 2.2 + Math.sin(elapsed * 2.4) * 0.25 : 0;
       panelGlow.intensity = coverAmount > 0.5 ? 0.32 : 0;
+      const nextGust = environmentalSample.stormIntensity > 0.72;
+      if (nextGust !== stormGust) { stormGust = nextGust; weather.gust(stormGust); }
       weather.update(dt);
-      if (chair) chair.rotation.y += ((seated ? 0.18 : 0.32) - chair.rotation.y) * Math.min(1, dt * 3.2);
+      windowPresenceAmount += (windowPresenceTarget - windowPresenceAmount) * Math.min(1, dt * 0.55);
+      presenceMaterial.opacity = windowPresenceAmount;
+      windowPresence.position.x = 1.35 + Math.sin(elapsed * 0.19) * 0.18;
+      windowPresence.visible = windowPresenceAmount > 0.01;
+      if (chair) chair.rotation.y += ((seated ? 0.18 : 0.32) + chairShiftTarget - chair.rotation.y) * Math.min(1, dt * 3.2);
       coverAmount += ((breakerOpen ? 1 : 0) - coverAmount) * Math.min(1, dt * 4.5); breaker.open(coverAmount);
       doorAmount += ((shutterOpen ? 1 : 0) - doorAmount) * Math.min(1, dt * 1.4); door.seek(doorAmount);
       displayAccumulator += dt;
@@ -340,12 +380,13 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
 interface FluorescentFixture {
   group: THREE.Group;
   light: THREE.SpotLight;
-  setMode: (mode: RelayDisplayState['power'], elapsed: number) => void;
+  setMode: (mode: RelayDisplayState['power'], elapsed: number, sample: EnvironmentalSample) => void;
 }
 
 function buildFluorescentFixture(group: THREE.Group): FluorescentFixture {
   group.name = 'fluorescent-fixture';
   group.position.set(0, 2.98, 3);
+  const basePosition = group.position.clone();
   group.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     object.receiveShadow = true;
@@ -371,17 +412,17 @@ function buildFluorescentFixture(group: THREE.Group): FluorescentFixture {
   group.add(light, light.target);
   return {
     group, light,
-    setMode(mode, elapsed) {
-      const powered = mode === 'normal' || mode === 'restored';
+    setMode(mode, elapsed, sample) {
       const unstable = mode === 'unstable';
       const brownout = mode === 'brownout';
       const emergency = mode === 'emergency';
-      const dip = (mode === 'normal' || unstable) && Math.sin(elapsed * (unstable ? 23 : 7.1)) > 0.82 ? 0.42 : 1;
-      const ignition = mode === 'restored' ? Math.min(1, Math.max(0, elapsed / 1.8)) : 1;
-      light.visible = powered || unstable || brownout;
-      light.intensity = brownout ? 0.45 : unstable ? 1.3 * dip : powered ? (mode === 'restored' ? 3.8 : 3.4) * dip * ignition : 0;
-      tubeMaterials[0].emissiveIntensity = brownout ? 0.08 + (Math.sin(elapsed * 31) > 0.2 ? 0.2 : 0.01) : unstable ? 0.5 * dip : powered ? 0.95 * dip * ignition : 0;
-      tubeMaterials[1].emissiveIntensity = brownout ? 0.1 : unstable ? 0.32 * dip : powered ? (mode === 'restored' && ignition < 0.55 ? 0.05 : 0.78 * dip * ignition) : 0;
+      group.position.y = basePosition.y + Math.sin(elapsed * 41) * sample.fixtureVibration * 0.0015;
+      group.rotation.z = Math.sin(elapsed * 29) * sample.fixtureVibration * 0.0008;
+      group.updateMatrix();
+      light.visible = sample.tubeA > 0.02 || sample.tubeB > 0.02;
+      light.intensity = (sample.tubeA * 3.2 + sample.tubeB * 1.8) * (brownout ? 0.55 : unstable ? 0.8 : 1);
+      tubeMaterials[0].emissiveIntensity = sample.tubeA;
+      tubeMaterials[1].emissiveIntensity = sample.tubeB;
       diffuser.color.setHex(emergency ? 0x7b4a42 : 0xc7c2a2);
     },
   };

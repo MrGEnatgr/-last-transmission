@@ -841,6 +841,9 @@ kbd { min-width: 20px; padding: 2px 4px; border: 1px solid #3b4632; border-radiu
 .relay-pause input[type="range"] { width: 100%; accent-color: #91aa76; }
 .relay-pause select { width: 100%; border: 1px solid #46563a; background: #11180e; color: #a9bd97; padding: 5px; font-family: var(--mono); font-size: 8px; }
 .relay-pause .relay-check { grid-template-columns: auto 1fr; }
+.relay-pause .relay-audio-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 4px 0; padding: 10px; border: 1px solid #34412c; }
+.relay-pause .relay-audio-settings legend { padding: 0 6px; color: #94a784; font-size: 8px; letter-spacing: .12em; }
+.relay-pause .relay-audio-settings label { grid-template-columns: 86px minmax(0,1fr); gap: 6px; font-size: 7px; }
 .relay-pause a { margin-top: 10px; color: #76876a; font-size: 8px; text-align: center; text-decoration: none; }
 .relay-benchmark { position: absolute; left: 18px; bottom: 18px; z-index: 6; display: grid; gap: 3px; padding: 10px 12px; border: 1px solid #4a5b3d; background: rgba(6,9,5,0.88); color: #a4ce8b; pointer-events: none; }
 .relay-benchmark span { color: #6d805e; font-size: 7px; letter-spacing: 0.12em; }

@@ -20,8 +20,13 @@ import type { EncounterSnapshot } from './EncounterDirector.js';
 import { PerformanceMonitor } from './PerformanceMonitor.js';
 import type { PerformanceSnapshot } from './PerformanceMonitor.js';
 import { HorrorDirector } from './HorrorDirector.js';
-import type { HorrorDirectorSnapshot, HorrorEncounterEvent } from './HorrorDirector.js';
+import type { HorrorDirectorSnapshot, HorrorEncounterEvent, HorrorSignals } from './HorrorDirector.js';
 import { HorrorSignalTracker, isDirectionVisible } from './HorrorSignalTracker.js';
+import { HorrorEncounterRuntime } from './HorrorEncounterRuntime.js';
+import type { HorrorCue } from './HorrorEncounterRuntime.js';
+import { EnvironmentalEventScheduler } from './EnvironmentalEventScheduler.js';
+import { DEFAULT_BUS_VOLUMES } from '../audio/mixer.js';
+import type { AudioBus } from '../audio/mixer.js';
 import { RelayRadioPanel } from './RelayRadioPanel.js';
 import { useGameSession } from '../hooks/useGameSession.js';
 import { usePushToTalk } from '../voice/usePushToTalk.js';
@@ -68,6 +73,7 @@ declare global {
       getEncounter: () => EncounterSnapshot;
       getHorror: () => HorrorDirectorSnapshot;
       restoreHorror: (snapshot: HorrorDirectorSnapshot) => void;
+      getHorrorRuntime: () => ReturnType<HorrorEncounterRuntime['snapshot']>;
       setView: (view: { x: number; z: number; yaw?: number; pitch?: number }) => void;
       lookAt: (x: number, y: number, z: number) => void;
       sit: () => void;
@@ -86,6 +92,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const directorRef = useRef(new EncounterDirector());
   const horrorDirectorRef = useRef(new HorrorDirector());
   const horrorSignalTrackerRef = useRef(new HorrorSignalTracker());
+  const horrorRuntimeRef = useRef(new HorrorEncounterRuntime());
+  const horrorCueHandlerRef = useRef<(cues: HorrorCue[]) => void>(() => undefined);
+  const environmentalSchedulerRef = useRef(new EnvironmentalEventScheduler());
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -99,6 +108,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [fov, setFov] = useState(68);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [renderScale, setRenderScale] = useState<'low' | 'medium' | 'high'>('medium');
+  const [busVolumes, setBusVolumes] = useState<Record<AudioBus, number>>({ ...DEFAULT_BUS_VOLUMES });
   const renderScaleRef = useRef(renderScale);
   renderScaleRef.current = renderScale;
   const [assetReady, setAssetReady] = useState(false);
@@ -110,6 +120,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [encounter, setEncounter] = useState<EncounterSnapshot>(directorRef.current.snapshot);
   const [horror, setHorror] = useState<HorrorDirectorSnapshot>(horrorDirectorRef.current.snapshot());
   const [lastHorrorEvent, setLastHorrorEvent] = useState<HorrorEncounterEvent | null>(null);
+  const [horrorChoice, setHorrorChoice] = useState<string | null>(null);
+  const [horrorOutcome, setHorrorOutcome] = useState<'looked' | 'refused' | null>(null);
   const [localLine, setLocalLine] = useState<PublicTransmission | null>(null);
   const [localReceiving, setLocalReceiving] = useState(false);
   const [relayError, setRelayError] = useState<string | null>(null);
@@ -180,6 +192,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     setBreakerOpen: (open: boolean) => void;
     isBreakerOpen: () => boolean;
     setFlashlight: (on: boolean) => void;
+    setReducedMotion: (reduced: boolean) => void;
+    getEnvironmentalSample: () => { interference: number; stormIntensity: number; antennaSignal: number };
+    setWindowPresence: (active: boolean) => void;
+    setChairShift: (active: boolean) => void;
+    setRadioException: (active: boolean) => void;
     setQuality: (quality: 'low' | 'medium' | 'high') => void;
   } | null>(null);
 
@@ -328,6 +345,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     let breathElapsed = 0;
     let encounterAccumulator = 0;
     let horrorAccumulator = 0;
+    const horrorVisualTimers: number[] = [];
     let previousPlayerState = playerMachineRef.current.state;
     const audioRaycaster = new THREE.Raycaster();
     const radioEmitter = new THREE.Vector3(0.62, 1.2, 0.57);
@@ -407,14 +425,63 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     };
 
     const handleHorrorEvents = (events: HorrorEncounterEvent[]) => {
-      const radio = sessionRef.current.getRadioAudio();
       for (const event of events) {
         setLastHorrorEvent(event);
-        if (event.category === 'ambient') radio.playStatic(0.18);
-        else if (event.category === 'major') radio.playHorrorPulse();
       }
       if (events.length) setHorror(horrorDirectorRef.current.snapshot());
     };
+
+    const handleHorrorCues = (cues: HorrorCue[]) => {
+      const radio = sessionRef.current.getRadioAudio();
+      for (const cue of cues) {
+        if (cue.type === 'sound') {
+          const options = { occlusion: cue.occlusion ?? 0 };
+          if (cue.effect === 'knock' && cue.position) radio.playKnock(cue.position, options);
+          else if (cue.effect === 'chair' && cue.position) radio.playChair(cue.position, options);
+          else if (cue.effect === 'breathing-channel') radio.playBreathingChannel(options);
+          else if (cue.effect === 'radio-open') radio.playRadioOpen(options);
+          else if (cue.effect === 'radio-close') radio.playRadioClose(options);
+          else if (cue.effect === 'footsteps-behind' && cue.position) radio.playSpatialOneShot('footsteps-behind', cue.position, options);
+          else if (cue.effect === 'metal-contraction' && cue.position) radio.playMetalContraction(cue.position, options);
+          else if (cue.effect === 'radio-static') radio.playStatic(0.18);
+        } else if (cue.type === 'line') {
+          const survivorId = cue.speaker === 'ward' || cue.speaker === 'mercer' || cue.speaker === 'park' || cue.speaker === 'sokolov'
+            ? cue.speaker
+            : null;
+          setLocalLine({
+            id: `horror-${performance.now()}-${cue.text.slice(0, 8)}`,
+            channelId: sessionRef.current.selectedChannel,
+            speaker: survivorId ? 'survivor' : 'system',
+            survivorId,
+            text: cue.speaker === 'entity' ? `CHANNEL 05 // ${cue.text}` : cue.text,
+            timestamp: Date.now(),
+          });
+          sessionRef.current.cancelSpeech();
+          localReceivingRef.current = true;
+          setLocalReceiving(true);
+          radio.speak(cue.text, survivorId ?? 'vale', {
+            onEnd: () => { localReceivingRef.current = false; setLocalReceiving(false); },
+            onError: () => { localReceivingRef.current = false; setLocalReceiving(false); },
+          });
+        } else if (cue.type === 'visual') {
+          if (cue.effect === 'window-presence') blockout.setWindowPresence(true);
+          else if (cue.effect === 'chair-shift') blockout.setChairShift(true);
+          else if (cue.effect === 'powerless-radio') blockout.setRadioException(true);
+          const timer = window.setTimeout(() => {
+            if (cue.effect === 'window-presence') blockout.setWindowPresence(false);
+            else if (cue.effect === 'chair-shift') blockout.setChairShift(false);
+            else if (cue.effect === 'powerless-radio') blockout.setRadioException(false);
+          }, cue.duration * 1000);
+          horrorVisualTimers.push(timer);
+        } else if (cue.type === 'choice') {
+          setHorrorChoice(cue.prompt);
+          input.releasePointerLock();
+        } else if (cue.type === 'outcome') {
+          setHorrorOutcome(cue.outcome);
+        }
+      }
+    };
+    horrorCueHandlerRef.current = handleHorrorCues;
 
     sceneApiRef.current = {
       enterWorkstation,
@@ -429,8 +496,17 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         setLogbookOpen(false);
         horrorDirectorRef.current.reset();
         horrorSignalTrackerRef.current.reset();
+        horrorRuntimeRef.current.reset();
+        environmentalSchedulerRef.current.reset();
+        for (const timer of horrorVisualTimers) window.clearTimeout(timer);
+        horrorVisualTimers.length = 0;
+        blockout.setWindowPresence(false);
+        blockout.setChairShift(false);
+        blockout.setRadioException(false);
         setHorror(horrorDirectorRef.current.snapshot());
         setLastHorrorEvent(null);
+        setHorrorChoice(null);
+        setHorrorOutcome(null);
         airlockUnlocked = false;
         airlockOpen = false;
         displayState.power = 'normal';
@@ -454,6 +530,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       },
       isBreakerOpen() { return blockout.isBreakerOpen(); },
       setFlashlight(on) { blockout.setFlashlight(on); },
+      setReducedMotion(reduced) { blockout.setReducedMotion(reduced); },
+      getEnvironmentalSample() { return blockout.getEnvironmentalSample(); },
+      setWindowPresence(active) { blockout.setWindowPresence(active); },
+      setChairShift(active) { blockout.setChairShift(active); },
+      setRadioException(active) { blockout.setRadioException(active); },
       setQuality(quality) { blockout.setQuality(quality); },
       startBenchmark() {
         frames = 0;
@@ -667,7 +748,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           Math.min(rawDt, 0.5),
           horrorSignalTrackerRef.current.snapshot(horrorInput),
         );
+        const horrorSignals: HorrorSignals = horrorSignalTrackerRef.current.snapshot(horrorInput);
+        for (const event of horrorEvents) {
+          handleHorrorCues(horrorRuntimeRef.current.start(event, horrorSignals));
+        }
         handleHorrorEvents(horrorEvents);
+        handleHorrorCues(horrorRuntimeRef.current.update(Math.min(rawDt, 0.5), horrorSignals));
         horrorAccumulator += dt;
         if (horrorAccumulator >= 0.25) {
           horrorAccumulator = 0;
@@ -687,7 +773,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
 
       displayState.channel = sessionRef.current.selectedChannel;
       displayState.frequency = { '01': 121.5, '02': 121.525, '03': 122.25, '04': 123.975, '05': 130.125 }[sessionRef.current.selectedChannel];
-      displayState.signal = sessionRef.current.selectedChannel === '05' ? 0.86 : 0.72;
+      const environmental = blockout.getEnvironmentalSample();
+      displayState.signal = Math.max(0.08, (sessionRef.current.selectedChannel === '05' ? 0.86 : 0.72) - environmental.interference * 0.45);
       displayState.radioActive = sessionRef.current.receiving || localReceivingRef.current;
       interactionAccumulator += dt;
       if (interactionAccumulator >= 0.1) {
@@ -696,6 +783,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         setFocusLabel(focusTarget?.label ?? null);
       }
       blockout.update(pausedRef.current ? 0 : dt, elapsed, displayState);
+      for (const event of environmentalSchedulerRef.current.update(dt, displayState.power, environmental, pausedRef.current)) {
+        if (event.effect === 'metal-contraction') radio.playMetalContraction({ x: 2.75, y: 1.8, z: 3.7 }, { gain: 0.07 * event.intensity });
+        else if (event.effect === 'ballast-ignition') radio.playBallastIgnition({ x: 0, y: 2.8, z: 3 }, { gain: 0.09 * event.intensity });
+        else if (event.effect === 'wind-pressure') radio.playWindPressure({ x: 0, y: 2.1, z: 0 }, { gain: 0.08 * event.intensity });
+        else if (event.effect === 'radio-static') radio.playStatic(0.16 + event.intensity * 0.12);
+      }
       if (displayState.shutterOpen && !shutterCollisionOpen && blockout.isShutterClear()) {
         world = createCollisionWorld(RELAY_LAYOUT, true);
         shutterCollisionOpen = true;
@@ -792,6 +885,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         }),
         getEncounter: () => directorRef.current.snapshot,
         getHorror: () => horrorDirectorRef.current.snapshot(),
+        getHorrorRuntime: () => horrorRuntimeRef.current.snapshot(),
         restoreHorror(snapshot) {
           horrorDirectorRef.current.restore(snapshot);
           setHorror(horrorDirectorRef.current.snapshot());
@@ -827,8 +921,17 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           directorRef.current.start();
           horrorDirectorRef.current.reset();
           horrorSignalTrackerRef.current.reset();
+          horrorRuntimeRef.current.reset();
+          environmentalSchedulerRef.current.reset();
+          for (const timer of horrorVisualTimers) window.clearTimeout(timer);
+          horrorVisualTimers.length = 0;
+          blockout.setWindowPresence(false);
+          blockout.setChairShift(false);
+          blockout.setRadioException(false);
           setHorror(horrorDirectorRef.current.snapshot());
           setLastHorrorEvent(null);
+          setHorrorChoice(null);
+          setHorrorOutcome(null);
           displayState.power = 'normal';
           setLocalLine(null);
           setEncounter(directorRef.current.snapshot);
@@ -849,6 +952,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       window.removeEventListener('resize', onResize);
       input.dispose();
       timer.dispose();
+      for (const timer of horrorVisualTimers) window.clearTimeout(timer);
+      horrorVisualTimers.length = 0;
+      horrorCueHandlerRef.current = () => undefined;
       renderer.setAnimationLoop(null);
       blockout.dispose();
       renderer.dispose();
@@ -869,11 +975,17 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       controllerRef.current.reducedMotion = reducedMotion;
     }
     playerMachineRef.current.setReducedMotion(reducedMotion);
+    sceneApiRef.current?.setReducedMotion(reducedMotion);
     if (cameraRef.current) {
       cameraRef.current.fov = fov;
       cameraRef.current.updateProjectionMatrix();
     }
   }, [sensitivity, fov, reducedMotion]);
+
+  useEffect(() => {
+    const radio = session.getRadioAudio();
+    for (const [bus, volume] of Object.entries(busVolumes)) radio.setBusVolume(bus as AudioBus, volume);
+  }, [busVolumes, session.getRadioAudio]);
 
   useEffect(() => {
     if (controller.phase === 'receiving' || controller.phase === 'processing') playerMachineRef.current.beginTransmission();
@@ -910,6 +1022,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
 
   useEffect(() => {
     const modalOpen = logbookOpen ||
+      Boolean(horrorChoice) ||
       (workstation && (encounter.phase === 'promise' || encounter.phase === 'promise-pending')) ||
       (encounter.fifthRevealed && encounter.finalDecision === 'undecided') ||
       (encounter.finalDecision !== undefined && encounter.finalDecision !== 'undecided');
@@ -920,7 +1033,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       inputRef.current?.setEnabled(true);
     }
     modalOpenRef.current = modalOpen;
-  }, [logbookOpen, workstation, encounter.phase, encounter.fifthRevealed, encounter.finalDecision, paused]);
+  }, [logbookOpen, horrorChoice, workstation, encounter.phase, encounter.fifthRevealed, encounter.finalDecision, paused]);
 
   const begin = async () => {
     if (session.busy || !assetReady || assetError) return;
@@ -932,8 +1045,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     directorRef.current.start();
     horrorDirectorRef.current.reset();
     horrorSignalTrackerRef.current.reset();
+    horrorRuntimeRef.current.reset();
+    environmentalSchedulerRef.current.reset();
     setHorror(horrorDirectorRef.current.snapshot());
     setLastHorrorEvent(null);
+    setHorrorChoice(null);
+    setHorrorOutcome(null);
     setEncounter(directorRef.current.snapshot);
     startedRef.current = true;
     pausedRef.current = false;
@@ -950,6 +1067,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     setPaused(false);
     session.resumeSpeech();
     const modalOpen = logbookOpen ||
+      Boolean(horrorChoice) ||
       (workstation && (encounter.phase === 'promise' || encounter.phase === 'promise-pending')) ||
       (encounter.fifthRevealed && encounter.finalDecision === 'undecided') ||
       (encounter.finalDecision !== undefined && encounter.finalDecision !== 'undecided');
@@ -1016,6 +1134,15 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     sessionRef.current.getRadioAudio().playHorrorPulse();
   };
 
+  const chooseHorror = (choice: 'look' | 'refuse') => {
+    horrorCueHandlerRef.current(horrorRuntimeRef.current.choose(choice));
+    setHorrorOutcome(horrorRuntimeRef.current.snapshot().outcome);
+    setHorrorChoice(null);
+    horrorRuntimeRef.current.interrupt();
+    inputRef.current?.setEnabled(true);
+    if (!logbookOpen && encounter.finalDecision === 'undecided') void inputRef.current?.requestPointerLock();
+  };
+
   return (
     <main
       className="relay-shell"
@@ -1029,6 +1156,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       data-encounter={encounter.phase}
       data-power={encounter.power}
       data-relay-sync={relaySync}
+      data-horror-outcome={horrorOutcome ?? ''}
     >
       <div ref={mountRef} className="relay-mount" />
       <div className="relay-vignette" />
@@ -1092,6 +1220,15 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           <button type="button" onClick={() => { setLogbookOpen(false); playerMachineRef.current.endInspection(); if (encounter.finalDecision === 'undecided') inputRef.current?.releasePointerLock(); else void inputRef.current?.requestPointerLock(); }}>CLOSE LOG</button>
         </section>
       )}
+      {horrorChoice && !paused && (
+        <section className="relay-decision" role="dialog" aria-label="Do not turn around">
+          <span>MERCER // URGENT</span>
+          <h2>DO NOT TURN AROUND</h2>
+          <p>{horrorChoice}</p>
+          <button type="button" onClick={() => chooseHorror('look')}>LOOK BEHIND YOU</button>
+          <button type="button" onClick={() => chooseHorror('refuse')}>KEEP FACING THE RADIO</button>
+        </section>
+      )}
       {!started && (
         <section className="relay-start" role="dialog" aria-label="Begin Relay 04 shift">
           <span>STUDIO RESERVE PRODUCTION // DEAD AIR</span>
@@ -1112,6 +1249,22 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           <label>FIELD OF VIEW <input type="range" min="55" max="85" step="1" value={fov} onChange={(event) => setFov(Number(event.target.value))} /></label>
           <label className="relay-check"><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> REDUCED MOTION</label>
           <label>GRAPHICS <select value={renderScale} onChange={(event) => setRenderScale(event.target.value as typeof renderScale)}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></label>
+          <fieldset className="relay-audio-settings">
+            <legend>AUDIO MIX</legend>
+            {(Object.keys(DEFAULT_BUS_VOLUMES) as AudioBus[]).map((bus) => (
+              <label key={bus}>
+                {bus.toUpperCase()}
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={busVolumes[bus]}
+                  onChange={(event) => setBusVolumes((current) => ({ ...current, [bus]: Number(event.target.value) }))}
+                />
+              </label>
+            ))}
+          </fieldset>
           <button type="button" onClick={() => void resume()}>RESUME SHIFT</button>
           <button type="button" onClick={() => void restart()} disabled={session.busy}>RESTART SHIFT</button>
           <a href="/">RETURN TO WORKSTATION</a>

@@ -1,10 +1,17 @@
 import type { SurvivorId } from '@dead-air/shared';
 import { BrowserSpeechSynthesisProvider } from '../speech/BrowserSpeechSynthesisProvider';
 import type { SpeechSynthesisProvider, SynthesisCallbacks } from '../speech/types.js';
+import { createAudioMixer, DEFAULT_BUS_VOLUMES, volumeToGain } from './mixer.js';
+import type { AudioBus, AudioMixer } from './mixer.js';
+import { ProceduralAudio } from './ProceduralAudio.js';
+import type { OneShotOptions, SpatialOneShotOptions, SpatialOutputMode } from './ProceduralAudio.js';
+import { EFFECT_RECIPES } from './proceduralEffects.js';
+import type { ProceduralEffect } from './proceduralEffects.js';
 import { getRadioProfile } from './radioProfiles.js';
 import type { RadioProfile } from './radioProfiles.js';
 import { insertSequenced, isNextSequenced } from './queueOrder.js';
 import type { Sequenced } from './queueOrder.js';
+import type { Vec3 } from './spatial.js';
 
 interface QueuedAudio {
   buffer: AudioBuffer;
@@ -29,24 +36,28 @@ export function speechWatchdogDurationMs(text: string): number {
 
 export class RadioAudio {
   private context: AudioContext | null = null;
-  private master: GainNode | null = null;
-  private ambienceGain: GainNode | null = null;
-  private sfxGain: GainNode | null = null;
+  private mixer: AudioMixer | null = null;
+  private procedural: ProceduralAudio | null = null;
   private radioGain: GainNode | null = null;
+  private radioAudibilityGain: GainNode | null = null;
   private radioFilter: BiquadFilterNode | null = null;
   private radioPanner: PannerNode | null = null;
-  private equipmentGain: GainNode | null = null;
-  private footstepGain: GainNode | null = null;
-  private horrorGain: GainNode | null = null;
-  private breathingGain: GainNode | null = null;
   private listenerPosition = { x: 0, y: 0, z: 0 };
+  private listenerForward = { x: 0, z: -1 };
   private radioPosition = { x: 3.62, y: 1.2, z: 0.57 };
   private radioAudibility = 1;
   private radioOccluded = false;
-  private ambientSources: AudioScheduledSourceNode[] = [];
+  private busVolumes: Partial<Record<AudioBus, number>> = {};
+  private spatialOutputMode: SpatialOutputMode = 'headphones';
+  private paused = false;
+  private disposed = false;
   private readonly synthesis: SpeechSynthesisProvider;
   private speakTimer: number | null = null;
+  private speakTimerCallback: (() => void) | null = null;
+  private speakTimerDue: number | null = null;
   private speechWatchdog: number | null = null;
+  private speechWatchdogCallback: (() => void) | null = null;
+  private speechWatchdogDue: number | null = null;
   private receiving = false;
   private playbackGeneration = 0;
   private playbackSequence = 0;
@@ -60,92 +71,33 @@ export class RadioAudio {
   }
 
   async unlock(): Promise<void> {
+    if (this.disposed) return;
     this.ensureContext();
-    if (this.context?.state === 'suspended') await this.context.resume();
+    if (!this.paused && this.context?.state === 'suspended') await this.context.resume();
   }
 
   startAmbience(): void {
-    const context = this.ensureContext();
-    const ambienceGain = this.ambienceGain;
-    if (!context || !ambienceGain || this.ambientSources.length > 0) return;
-
-    const hum = context.createOscillator();
-    hum.type = 'sine';
-    hum.frequency.value = 60;
-    const humGain = context.createGain();
-    humGain.gain.value = 0.28;
-    hum.connect(humGain).connect(ambienceGain);
-    hum.start();
-
-    const harmonic = context.createOscillator();
-    harmonic.type = 'sine';
-    harmonic.frequency.value = 120;
-    const harmonicGain = context.createGain();
-    harmonicGain.gain.value = 0.08;
-    harmonic.connect(harmonicGain).connect(ambienceGain);
-    harmonic.start();
-
-    const wind = context.createBufferSource();
-    wind.buffer = this.createNoiseBuffer(3);
-    wind.loop = true;
-    const windFilter = context.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 420;
-    windFilter.Q.value = 0.6;
-    const windGain = context.createGain();
-    windGain.gain.value = 0.32;
-    wind.connect(windFilter).connect(windGain).connect(ambienceGain);
-    wind.start();
-
-    this.ambientSources = [hum, harmonic, wind];
+    this.ensureContext();
+    this.procedural?.startAmbience();
   }
 
   playRelayClick(): void {
-    const context = this.ensureContext();
-    if (!context || !this.sfxGain) return;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'square';
-    oscillator.frequency.setValueAtTime(920, context.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(140, context.currentTime + 0.035);
-    gain.gain.setValueAtTime(0.09, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.045);
-    oscillator.connect(gain).connect(this.sfxGain);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      gain.disconnect();
-    };
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.05);
+    this.ensureContext();
+    this.procedural?.play('relay-click');
   }
 
   playStatic(durationSeconds = 0.3): void {
-    const context = this.ensureContext();
-    if (!context || !this.radioGain) return;
-    const source = context.createBufferSource();
-    source.buffer = this.createNoiseBuffer(Math.max(0.1, durationSeconds));
-    const filter = context.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1450;
-    filter.Q.value = 0.8;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0.001, context.currentTime);
-    gain.gain.linearRampToValueAtTime(0.12, context.currentTime + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + durationSeconds);
-    source.connect(filter).connect(gain).connect(this.radioGain);
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-    };
-    source.start();
+    this.ensureContext();
+    this.procedural?.playSpatial('radio-static', this.radioPosition, {
+      duration: Math.max(0.1, durationSeconds),
+      gain: EFFECT_RECIPES['radio-static'].gain * this.radioAudibility,
+      occlusion: this.radioOccluded ? 1 : 0,
+    });
   }
 
   setReceiving(active: boolean): void {
     this.receiving = active;
-    if (!this.context || !this.ambienceGain) return;
-    this.ambienceGain.gain.cancelScheduledValues(this.context.currentTime);
-    this.ambienceGain.gain.linearRampToValueAtTime(active ? 0.004 : 0.02, this.context.currentTime + 0.18);
+    this.procedural?.setReceiving(active);
   }
 
   speak(text: string, survivorId: SurvivorId, callbacks: SynthesisCallbacks = {}): void {
@@ -153,10 +105,7 @@ export class RadioAudio {
     const generation = this.playbackGeneration;
     let finished = false;
     const clearWatchdog = () => {
-      if (this.speechWatchdog !== null) {
-        window.clearTimeout(this.speechWatchdog);
-        this.speechWatchdog = null;
-      }
+      this.clearSpeechWatchdog();
     };
     const finish = () => {
       if (finished || generation !== this.playbackGeneration) return;
@@ -177,14 +126,14 @@ export class RadioAudio {
     this.playRelayClick();
     this.playStatic(0.22);
     this.setReceiving(true);
-    this.speakTimer = window.setTimeout(() => {
+    this.scheduleSpeakTimer(() => {
       if (generation !== this.playbackGeneration) return;
       this.synthesis.speak(text, survivorId, {
         onStart: callbacks.onStart,
         onEnd: finish,
         onError: fail,
       });
-      this.speechWatchdog = window.setTimeout(finish, speechWatchdogDurationMs(text));
+      this.scheduleSpeechWatchdog(finish, speechWatchdogDurationMs(text));
     }, 140);
   }
 
@@ -214,14 +163,8 @@ export class RadioAudio {
 
   cancelSpeech(): void {
     this.playbackGeneration += 1;
-    if (this.speakTimer !== null) {
-      window.clearTimeout(this.speakTimer);
-      this.speakTimer = null;
-    }
-    if (this.speechWatchdog !== null) {
-      window.clearTimeout(this.speechWatchdog);
-      this.speechWatchdog = null;
-    }
+    this.clearSpeakTimer();
+    this.clearSpeechWatchdog();
     this.synthesis.cancel();
     this.stopActive();
     this.queue = [];
@@ -236,6 +179,9 @@ export class RadioAudio {
 
   setSpatialListener(x: number, y: number, z: number, forwardX: number, forwardZ: number): void {
     this.listenerPosition = { x, y, z };
+    const forwardLength = Math.hypot(forwardX, forwardZ) || 1;
+    this.listenerForward = { x: forwardX / forwardLength, z: forwardZ / forwardLength };
+    this.updateFallbackVolume();
     const context = this.context;
     if (!context) return;
     const listener = context.listener;
@@ -254,7 +200,6 @@ export class RadioAudio {
       listener.setPosition(x, y, z);
       listener.setOrientation(forwardX, 0, forwardZ, 0, 1, 0);
     }
-    this.updateFallbackVolume();
   }
 
   setRadioEmitter(x: number, y: number, z: number): void {
@@ -274,160 +219,191 @@ export class RadioAudio {
 
   setRadioAudibility(gain: number, occluded: boolean): void {
     const context = this.context;
-    if (!context || !this.radioGain || !this.radioFilter) return;
+    if (!context || !this.radioAudibilityGain || !this.radioFilter) return;
     this.radioAudibility = Math.max(0.03, Math.min(1, gain));
     this.radioOccluded = occluded;
     const now = context.currentTime;
-    this.radioGain.gain.setTargetAtTime(this.radioAudibility, now, 0.08);
+    this.radioAudibilityGain.gain.setTargetAtTime(this.radioAudibility, now, 0.08);
     this.radioFilter.frequency.setTargetAtTime(occluded ? 850 : 3400, now, 0.12);
     this.updateFallbackVolume();
   }
 
   playFootstep(surface: 'floor' | 'metal' = 'floor'): void {
-    const context = this.ensureContext();
-    if (!context || !this.footstepGain) return;
-    const source = context.createBufferSource();
-    source.buffer = this.createNoiseBuffer(0.09);
-    const filter = context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = surface === 'metal' ? 1800 : 520;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0.11, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.09);
-    source.connect(filter).connect(gain).connect(this.footstepGain);
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-    };
-    source.start();
+    this.playOneShot(surface === 'metal' ? 'footstep-metal' : 'footstep-floor');
   }
 
   playEquipment(kind: 'breaker' | 'phone' | 'lamp' | 'cassette' | 'chair' | 'electrical'): void {
-    const context = this.ensureContext();
-    if (!context || !this.equipmentGain) return;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = kind === 'phone' || kind === 'chair' || kind === 'electrical' ? 'sawtooth' : 'square';
-    const frequency = kind === 'breaker' ? 90 : kind === 'phone' ? 740 : kind === 'cassette' ? 220 : kind === 'chair' ? 62 : kind === 'electrical' ? 120 : 180;
-    oscillator.frequency.setValueAtTime(frequency, context.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, frequency * 0.45), context.currentTime + 0.12);
-    gain.gain.setValueAtTime(kind === 'breaker' ? 0.16 : kind === 'chair' ? 0.1 : kind === 'electrical' ? 0.035 : 0.07, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + (kind === 'phone' ? 0.45 : kind === 'chair' ? 0.28 : kind === 'electrical' ? 0.7 : 0.16));
-    oscillator.connect(gain).connect(this.equipmentGain);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      gain.disconnect();
-    };
-    oscillator.start();
-    oscillator.stop(context.currentTime + (kind === 'phone' ? 0.5 : kind === 'chair' ? 0.3 : kind === 'electrical' ? 0.72 : 0.18));
+    this.playOneShot(kind);
   }
 
   playHorrorPulse(): void {
-    const context = this.ensureContext();
-    if (!context || !this.horrorGain) return;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(54, context.currentTime);
-    oscillator.frequency.linearRampToValueAtTime(31, context.currentTime + 1.4);
-    gain.gain.setValueAtTime(0.001, context.currentTime);
-    gain.gain.linearRampToValueAtTime(0.14, context.currentTime + 0.12);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 1.5);
-    oscillator.connect(gain).connect(this.horrorGain);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      gain.disconnect();
-    };
-    oscillator.start();
-    oscillator.stop(context.currentTime + 1.6);
+    this.playOneShot('horror-pulse');
   }
 
   playBreath(): void {
-    const context = this.ensureContext();
-    if (!context || !this.breathingGain) return;
-    const source = context.createBufferSource();
-    source.buffer = this.createNoiseBuffer(0.7);
-    const filter = context.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 680;
-    filter.Q.value = 0.5;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0.001, context.currentTime);
-    gain.gain.linearRampToValueAtTime(0.035, context.currentTime + 0.22);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.7);
-    source.connect(filter).connect(gain).connect(this.breathingGain);
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-    };
-    source.start();
+    this.playOneShot('breath');
+  }
+
+  setBusVolume(bus: AudioBus, volume: number): void {
+    this.busVolumes[bus] = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
+    this.mixer?.setVolume(bus, this.busVolumes[bus] ?? 0);
+    this.updateFallbackVolume();
+  }
+
+  setSpatialOutputMode(mode: SpatialOutputMode): void {
+    this.spatialOutputMode = mode;
+    this.procedural?.setSpatialOutputMode(mode);
+    if (this.radioPanner) this.radioPanner.panningModel = mode === 'headphones' ? 'HRTF' : 'equalpower';
+  }
+
+  playOneShot(effect: ProceduralEffect, options: OneShotOptions = {}): boolean {
+    this.ensureContext();
+    return this.procedural?.play(effect, options) ?? false;
+  }
+
+  playSpatialOneShot(
+    effect: ProceduralEffect,
+    position: Vec3,
+    options: SpatialOneShotOptions = {},
+  ): boolean {
+    this.ensureContext();
+    return this.procedural?.playSpatial(effect, position, options) ?? false;
+  }
+
+  playKnock(position: Vec3, options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('knock', position, options);
+  }
+
+  playFootstepsBehind(options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('footsteps-behind', this.behindListener(1.8), options);
+  }
+
+  playMetalContraction(position: Vec3, options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('metal-contraction', position, options);
+  }
+
+  playBallastIgnition(position: Vec3, options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('ballast-ignition', position, options);
+  }
+
+  playRadioOpen(options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('radio-open', this.radioPosition, options);
+  }
+
+  playRadioClose(options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('radio-close', this.radioPosition, options);
+  }
+
+  playChair(position?: Vec3, options: SpatialOneShotOptions = {}): boolean {
+    return position
+      ? this.playSpatialOneShot('chair', position, options)
+      : this.playOneShot('chair', options);
+  }
+
+  playCabinet(open: boolean, position: Vec3, options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot(open ? 'cabinet-open' : 'cabinet-close', position, options);
+  }
+
+  playFlashlight(
+    state: 'on' | 'off' | 'handling',
+    position?: Vec3,
+    options: SpatialOneShotOptions = {},
+  ): boolean {
+    const effect = state === 'on'
+      ? 'flashlight-on'
+      : state === 'off'
+        ? 'flashlight-off'
+        : 'flashlight-handling';
+    return position
+      ? this.playSpatialOneShot(effect, position, options)
+      : this.playOneShot(effect, options);
+  }
+
+  playBreathingChannel(options: SpatialOneShotOptions = {}): boolean {
+    return this.playSpatialOneShot('breathing-channel', this.radioPosition, options);
+  }
+
+  playWindPressure(position?: Vec3, options: SpatialOneShotOptions = {}): boolean {
+    return position
+      ? this.playSpatialOneShot('wind-pressure', position, options)
+      : this.playOneShot('wind-pressure', options);
+  }
+
+  async pause(): Promise<void> {
+    if (this.disposed || this.paused) return;
+    this.paused = true;
+    this.procedural?.setPaused(true);
+    this.suspendSpeakTimer();
+    this.suspendSpeechWatchdog();
+    if (this.context?.state === 'running') await this.context.suspend();
+  }
+
+  async resume(): Promise<void> {
+    if (this.disposed || !this.paused) return;
+    this.paused = false;
+    this.procedural?.setPaused(false);
+    if (this.context?.state === 'suspended') await this.context.resume();
+    this.startSpeakTimer();
+    this.startSpeechWatchdog();
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.cancelSpeech();
-    for (const source of this.ambientSources) {
-      try {
-        source.stop();
-      } catch {
-        // Source may already be stopped during page teardown.
-      }
-    }
-    this.ambientSources = [];
-    this.master?.disconnect();
-    this.ambienceGain?.disconnect();
-    this.sfxGain?.disconnect();
-    this.radioGain?.disconnect();
+    this.procedural?.dispose();
+    this.procedural = null;
+    this.mixer?.dispose();
+    this.mixer = null;
+    this.radioAudibilityGain?.disconnect();
     this.radioFilter?.disconnect();
     this.radioPanner?.disconnect();
-    this.equipmentGain?.disconnect();
-    this.footstepGain?.disconnect();
-    this.horrorGain?.disconnect();
-    this.breathingGain?.disconnect();
-    void this.context?.close();
+    this.radioGain = null;
+    this.radioAudibilityGain = null;
+    this.radioFilter = null;
+    this.radioPanner = null;
+    const context = this.context;
     this.context = null;
+    void context?.close();
   }
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
+    if (this.disposed || typeof window === 'undefined' || !('AudioContext' in window)) return null;
     if (this.context) return this.context;
 
-    this.context = new AudioContext();
-    this.master = this.context.createGain();
-    this.master.gain.value = 0.8;
-    this.master.connect(this.context.destination);
-    this.sfxGain = this.context.createGain();
-    this.sfxGain.gain.value = 0.7;
-    this.sfxGain.connect(this.master);
-    this.ambienceGain = this.context.createGain();
-    this.ambienceGain.gain.value = 0.02;
-    this.ambienceGain.connect(this.master);
-    this.radioGain = this.context.createGain();
-    this.radioGain.gain.value = 1;
+    const context = new window.AudioContext();
+    this.context = context;
+    this.mixer = createAudioMixer(context, context.destination);
+    for (const [bus, volume] of Object.entries(this.busVolumes)) {
+      this.mixer.setVolume(bus as AudioBus, volume);
+    }
+    this.procedural = new ProceduralAudio(context, this.mixer.buses, () => this.listenerPosition);
+    this.procedural.setPaused(this.paused);
+    this.procedural.setSpatialOutputMode(this.spatialOutputMode);
+    this.procedural.setReceiving(this.receiving);
+
+    this.radioGain = this.mixer.buses.radio;
+    this.radioAudibilityGain = context.createGain();
+    this.radioAudibilityGain.gain.value = this.radioAudibility;
     this.radioFilter = this.context.createBiquadFilter();
     this.radioFilter.type = 'lowpass';
     this.radioFilter.frequency.value = 3400;
     this.radioPanner = this.context.createPanner();
-    this.radioPanner.panningModel = 'HRTF';
+    this.radioPanner.panningModel = this.spatialOutputMode === 'headphones' ? 'HRTF' : 'equalpower';
     this.radioPanner.distanceModel = 'inverse';
     this.radioPanner.refDistance = 1;
     this.radioPanner.maxDistance = 30;
     this.radioPanner.rolloffFactor = 0.65;
-    this.radioGain.connect(this.radioFilter).connect(this.radioPanner).connect(this.master);
-    this.equipmentGain = this.context.createGain();
-    this.equipmentGain.gain.value = 0.8;
-    this.equipmentGain.connect(this.master);
-    this.footstepGain = this.context.createGain();
-    this.footstepGain.gain.value = 0.7;
-    this.footstepGain.connect(this.master);
-    this.horrorGain = this.context.createGain();
-    this.horrorGain.gain.value = 0.7;
-    this.horrorGain.connect(this.master);
-    this.breathingGain = this.context.createGain();
-    this.breathingGain.gain.value = 0.6;
-    this.breathingGain.connect(this.master);
-    return this.context;
+    this.radioAudibilityGain.connect(this.radioFilter).connect(this.radioPanner).connect(this.radioGain);
+    this.setRadioEmitter(this.radioPosition.x, this.radioPosition.y, this.radioPosition.z);
+    this.setSpatialListener(
+      this.listenerPosition.x,
+      this.listenerPosition.y,
+      this.listenerPosition.z,
+      this.listenerForward.x,
+      this.listenerForward.z,
+    );
+    return context;
   }
 
   private updateFallbackVolume(): void {
@@ -437,7 +413,11 @@ export class RadioAudio {
       this.listenerPosition.z - this.radioPosition.z,
     );
     const distanceGain = Math.max(0.06, Math.min(1, 1 / (1 + distance * 0.28)));
-    this.synthesis.setVolumeScale?.(distanceGain * this.radioAudibility * (this.radioOccluded ? 0.55 : 1));
+    const masterVolume = volumeToGain(this.busVolumes.master ?? DEFAULT_BUS_VOLUMES.master);
+    const radioVolume = volumeToGain(this.busVolumes.radio ?? DEFAULT_BUS_VOLUMES.radio);
+    this.synthesis.setVolumeScale?.(
+      distanceGain * this.radioAudibility * (this.radioOccluded ? 0.55 : 1) * masterVolume * radioVolume,
+    );
   }
 
   private startNext(): void {
@@ -445,8 +425,8 @@ export class RadioAudio {
     if (this.active || this.queue.length === 0) return;
     if (!isNextSequenced(this.queue, this.nextSequence)) return;
     const context = this.context;
-    const radioGain = this.radioGain;
-    if (!context || !radioGain) return;
+    const radioInput = this.radioAudibilityGain;
+    if (!context || !radioInput) return;
     const next = this.queue.shift()?.value;
     if (!next) return;
     this.nextSequence += 1;
@@ -473,7 +453,7 @@ export class RadioAudio {
     voiceGain.gain.value = profile.outputGain;
     const analyser = context.createAnalyser();
     analyser.fftSize = 512;
-    source.connect(highpass).connect(lowpass).connect(shaper).connect(compressor).connect(voiceGain).connect(analyser).connect(radioGain);
+    source.connect(highpass).connect(lowpass).connect(shaper).connect(compressor).connect(voiceGain).connect(analyser).connect(radioInput);
 
     const staticSource = context.createBufferSource();
     staticSource.buffer = this.createNoiseBuffer(1);
@@ -484,7 +464,7 @@ export class RadioAudio {
     staticFilter.Q.value = 0.7;
     const staticGain = context.createGain();
     staticGain.gain.value = profile.staticLevel;
-    staticSource.connect(staticFilter).connect(staticGain).connect(radioGain);
+    staticSource.connect(staticFilter).connect(staticGain).connect(radioInput);
 
     const active: ActiveAudio = {
       ...next,
@@ -547,6 +527,76 @@ export class RadioAudio {
     try { active.source.stop(); } catch { /* already stopped */ }
     try { active.staticSource.stop(); } catch { /* already stopped */ }
     for (const node of active.nodes) node.disconnect();
+  }
+
+  private behindListener(distance: number): Vec3 {
+    return {
+      x: this.listenerPosition.x - this.listenerForward.x * distance,
+      y: this.listenerPosition.y,
+      z: this.listenerPosition.z - this.listenerForward.z * distance,
+    };
+  }
+
+  private scheduleSpeakTimer(callback: () => void, delayMs: number): void {
+    this.clearSpeakTimer();
+    this.speakTimerCallback = callback;
+    this.speakTimerDue = Date.now() + delayMs;
+    this.startSpeakTimer();
+  }
+
+  private startSpeakTimer(): void {
+    if (this.paused || this.speakTimer !== null || !this.speakTimerCallback || this.speakTimerDue === null) return;
+    const delay = Math.max(0, this.speakTimerDue - Date.now());
+    this.speakTimer = window.setTimeout(() => {
+      this.speakTimer = null;
+      const callback = this.speakTimerCallback;
+      this.speakTimerCallback = null;
+      this.speakTimerDue = null;
+      callback?.();
+    }, delay);
+  }
+
+  private suspendSpeakTimer(): void {
+    if (this.speakTimer === null) return;
+    window.clearTimeout(this.speakTimer);
+    this.speakTimer = null;
+  }
+
+  private clearSpeakTimer(): void {
+    this.suspendSpeakTimer();
+    this.speakTimerCallback = null;
+    this.speakTimerDue = null;
+  }
+
+  private scheduleSpeechWatchdog(callback: () => void, delayMs: number): void {
+    this.clearSpeechWatchdog();
+    this.speechWatchdogCallback = callback;
+    this.speechWatchdogDue = Date.now() + delayMs;
+    this.startSpeechWatchdog();
+  }
+
+  private startSpeechWatchdog(): void {
+    if (this.paused || this.speechWatchdog !== null || !this.speechWatchdogCallback || this.speechWatchdogDue === null) return;
+    const delay = Math.max(0, this.speechWatchdogDue - Date.now());
+    this.speechWatchdog = window.setTimeout(() => {
+      this.speechWatchdog = null;
+      const callback = this.speechWatchdogCallback;
+      this.speechWatchdogCallback = null;
+      this.speechWatchdogDue = null;
+      callback?.();
+    }, delay);
+  }
+
+  private suspendSpeechWatchdog(): void {
+    if (this.speechWatchdog === null) return;
+    window.clearTimeout(this.speechWatchdog);
+    this.speechWatchdog = null;
+  }
+
+  private clearSpeechWatchdog(): void {
+    this.suspendSpeechWatchdog();
+    this.speechWatchdogCallback = null;
+    this.speechWatchdogDue = null;
   }
 
   private createSoftClipCurve(amount: number): Float32Array<ArrayBuffer> {

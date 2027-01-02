@@ -127,7 +127,7 @@ const DEFINITIONS: EncounterDefinition[] = [
     id: 'do-not-turn-around', category: 'major', minTension: 81, priority: 100,
     cooldown: 240, maxPerSession: 1, duration: 12, recovery: 40,
     allowsCriticalDialogue: true,
-    eligible: (s) => s.act >= 5 && s.criticalDialogue && s.radioReceiving,
+    eligible: (s) => s.act >= 5 && s.criticalDialogue && s.radioReceiving && s.trust >= 50,
   },
 ];
 
