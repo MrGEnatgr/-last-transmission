@@ -24,9 +24,10 @@ export default function App() {
   }
   if (new URLSearchParams(window.location.search).get('visual') === 'relay') {
     const benchmark = new URLSearchParams(window.location.search).get('benchmark') === '1';
+    const demo = new URLSearchParams(window.location.search).get('demo') === '1';
     return (
       <Suspense fallback={<div className="three-loading">INITIALIZING RELAY 04…</div>}>
-        <RelayStation benchmark={benchmark} />
+        <RelayStation benchmark={benchmark} demo={demo} />
       </Suspense>
     );
   }

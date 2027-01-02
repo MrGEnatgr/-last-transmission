@@ -25,6 +25,8 @@ import { HorrorSignalTracker, isDirectionVisible } from './HorrorSignalTracker.j
 import { HorrorEncounterRuntime } from './HorrorEncounterRuntime.js';
 import type { HorrorCue } from './HorrorEncounterRuntime.js';
 import { EnvironmentalEventScheduler } from './EnvironmentalEventScheduler.js';
+import { DemoDirector } from './DemoDirector.js';
+import type { DemoSnapshot } from './DemoDirector.js';
 import { loadRelaySettings, saveRelaySettings } from './RelaySettings.js';
 import { directionalCaption as describeDirection } from './DirectionalCaption.js';
 import { DEFAULT_BUS_VOLUMES } from '../audio/mixer.js';
@@ -35,6 +37,7 @@ import { usePushToTalk } from '../voice/usePushToTalk.js';
 
 interface RelayStationProps {
   benchmark?: boolean;
+  demo?: boolean;
 }
 
 interface RelayDebugState {
@@ -76,6 +79,7 @@ declare global {
       getHorror: () => HorrorDirectorSnapshot;
       restoreHorror: (snapshot: HorrorDirectorSnapshot) => void;
       getHorrorRuntime: () => ReturnType<HorrorEncounterRuntime['snapshot']>;
+      getDemo: () => DemoSnapshot | null;
       setView: (view: { x: number; z: number; yaw?: number; pitch?: number }) => void;
       lookAt: (x: number, y: number, z: number) => void;
       sit: () => void;
@@ -89,7 +93,7 @@ declare global {
   }
 }
 
-export function RelayStation({ benchmark = false }: RelayStationProps) {
+export function RelayStation({ benchmark = false, demo = false }: RelayStationProps) {
   const session = useGameSession();
   const directorRef = useRef(new EncounterDirector());
   const horrorDirectorRef = useRef(new HorrorDirector());
@@ -97,6 +101,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const horrorRuntimeRef = useRef(new HorrorEncounterRuntime());
   const horrorCueHandlerRef = useRef<(cues: HorrorCue[]) => void>(() => undefined);
   const environmentalSchedulerRef = useRef(new EnvironmentalEventScheduler());
+  const demoDirectorRef = useRef(new DemoDirector());
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +144,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [lastHorrorEvent, setLastHorrorEvent] = useState<HorrorEncounterEvent | null>(null);
   const [horrorChoice, setHorrorChoice] = useState<string | null>(null);
   const [horrorOutcome, setHorrorOutcome] = useState<'looked' | 'refused' | null>(null);
+  const [demoSnapshot, setDemoSnapshot] = useState<DemoSnapshot | null>(null);
   const [localLine, setLocalLine] = useState<PublicTransmission | null>(null);
   const [localReceiving, setLocalReceiving] = useState(false);
   const [relayError, setRelayError] = useState<string | null>(null);
@@ -367,6 +373,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     let breathElapsed = 0;
     let encounterAccumulator = 0;
     let horrorAccumulator = 0;
+    let demoAccumulator = 0;
     const horrorVisualTimers: number[] = [];
     let previousPlayerState = playerMachineRef.current.state;
     const audioRaycaster = new THREE.Raycaster();
@@ -533,6 +540,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         horrorSignalTrackerRef.current.reset();
         horrorRuntimeRef.current.reset();
         environmentalSchedulerRef.current.reset();
+        demoDirectorRef.current.reset();
+        setDemoSnapshot(null);
         for (const timer of horrorVisualTimers) window.clearTimeout(timer);
         horrorVisualTimers.length = 0;
         blockout.setWindowPresence(false);
@@ -810,6 +819,29 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         }
       }
 
+      if (demo) {
+        const snapshot = demoDirectorRef.current.update(dt, {
+          started: startedRef.current,
+          paused: pausedRef.current,
+          workstation: workstationRef.current,
+          phase: directorRef.current.snapshot.phase,
+          power: displayState.power,
+          breakerOpen: breakerOpenRef.current,
+          circuitProgress: circuits.progress,
+          fifthRevealed: directorRef.current.snapshot.fifthRevealed,
+          finalDecision: directorRef.current.snapshot.finalDecision ?? 'undecided',
+          selectedChannel: sessionRef.current.selectedChannel,
+          transmissionCount: (sessionRef.current.state?.log ?? []).filter((entry) => entry.speaker === 'operator').length,
+          providerMode: sessionRef.current.state?.provider.mode ?? 'mock',
+          providerLabel: sessionRef.current.state?.provider.label ?? 'CONNECTING',
+        });
+        demoAccumulator += dt;
+        if (demoAccumulator >= 0.25) {
+          demoAccumulator = 0;
+          setDemoSnapshot(snapshot);
+        }
+      }
+
       displayState.channel = sessionRef.current.selectedChannel;
       displayState.frequency = { '01': 121.5, '02': 121.525, '03': 122.25, '04': 123.975, '05': 130.125 }[sessionRef.current.selectedChannel];
       const environmental = blockout.getEnvironmentalSample();
@@ -925,6 +957,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         getEncounter: () => directorRef.current.snapshot,
         getHorror: () => horrorDirectorRef.current.snapshot(),
         getHorrorRuntime: () => horrorRuntimeRef.current.snapshot(),
+        getDemo: () => demoDirectorRef.current.snapshot(),
         restoreHorror(snapshot) {
           horrorDirectorRef.current.restore(snapshot);
           setHorror(horrorDirectorRef.current.snapshot());
@@ -962,6 +995,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           horrorSignalTrackerRef.current.reset();
           horrorRuntimeRef.current.reset();
           environmentalSchedulerRef.current.reset();
+          demoDirectorRef.current.reset();
+          setDemoSnapshot(null);
           for (const timer of horrorVisualTimers) window.clearTimeout(timer);
           horrorVisualTimers.length = 0;
           blockout.setWindowPresence(false);
@@ -1102,6 +1137,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     horrorSignalTrackerRef.current.reset();
     horrorRuntimeRef.current.reset();
     environmentalSchedulerRef.current.reset();
+    demoDirectorRef.current.reset();
+    setDemoSnapshot(null);
     setHorror(horrorDirectorRef.current.snapshot());
     setLastHorrorEvent(null);
     setHorrorChoice(null);
@@ -1229,6 +1266,14 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           </div>
           <div className="relay-controls">WASD MOVE // E SIT / STAND // SPACE TRANSMIT // F TORCH // Q HALF-TURN // TAB RADIO</div>
           {directionalCaptions && directionalCaption && <div className="relay-directional-caption" role="status">{directionalCaption}</div>}
+          {demo && demoSnapshot && (
+            <div className="relay-demo-guide" role="status" data-demo-step={demoSnapshot.stepIndex}>
+              <span>HACKATHON DEMO // STEP {demoSnapshot.stepIndex + 1} / 7 // TARGET {demoSnapshot.target}</span>
+              <strong>{demoSnapshot.title}</strong>
+              <p>{demoSnapshot.instruction}</p>
+              <small>{demoSnapshot.providerLabel} // {demoSnapshot.providerMode.toUpperCase()}</small>
+            </div>
+          )}
         </div>
       )}
       {workstation && !paused && (
@@ -1292,6 +1337,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           <h1>RELAY 04</h1>
           <p>17 JULY 1998 // VESPER LINK</p>
           <p className="relay-start-copy">The radio is your only connection. The station around you is not as empty as it looks.</p>
+          {demo && <p className="relay-demo-start">GUIDED DEMO // Real game systems. Live and fallback provider modes are labeled honestly.</p>}
           <button type="button" onClick={() => void begin()} disabled={session.busy || !assetReady || Boolean(assetError)}>{assetError ? 'ASSET LOAD FAILED' : !assetReady ? 'LOADING STATION…' : session.busy ? 'ESTABLISHING LINK…' : 'BEGIN SHIFT'}</button>
           {(session.error || relayError) && <p className="relay-error" role="alert">{relayError ?? session.error}</p>}
           {assetError && <p className="relay-error" role="alert">{assetError}</p>}
