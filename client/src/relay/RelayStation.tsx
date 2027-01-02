@@ -17,6 +17,8 @@ import { InteractionSystem } from './InteractionSystem.js';
 import type { RelayDisplayState } from './Displays.js';
 import { EncounterDirector } from './EncounterDirector.js';
 import type { EncounterSnapshot } from './EncounterDirector.js';
+import { PerformanceMonitor } from './PerformanceMonitor.js';
+import type { PerformanceSnapshot } from './PerformanceMonitor.js';
 import { RelayRadioPanel } from './RelayRadioPanel.js';
 import { useGameSession } from '../hooks/useGameSession.js';
 import { usePushToTalk } from '../voice/usePushToTalk.js';
@@ -43,19 +45,13 @@ interface RelayDebugState {
   power: RelayDisplayState['power'];
 }
 
-interface RelayStats {
-  fps: number;
-  p50Ms: number;
-  p95Ms: number;
-  p99Ms: number;
-  physicsMs: number;
-  submitMs: number;
+interface RelayStats extends PerformanceSnapshot {
   firstFrameMs: number;
   heapMb: number;
-  drawCalls: number;
-  triangles: number;
-  geometries: number;
-  textures: number;
+  resolution: string;
+  devicePixelRatio: number;
+  preset: 'low' | 'medium' | 'high';
+  rendererName: string;
 }
 
 declare global {
@@ -74,6 +70,8 @@ declare global {
       setFlashlight: (on: boolean) => void;
       advanceEncounter: (seconds: number) => void;
       resetEncounter: () => void;
+      startBenchmark: () => void;
+      exportBenchmark: () => string;
     };
   }
 }
@@ -94,6 +92,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [fov, setFov] = useState(68);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [renderScale, setRenderScale] = useState<'low' | 'medium' | 'high'>('medium');
+  const renderScaleRef = useRef(renderScale);
+  renderScaleRef.current = renderScale;
   const [assetReady, setAssetReady] = useState(false);
   const [assetError, setAssetError] = useState<string | null>(null);
   const [breakerOpen, setBreakerOpen] = useState(false);
@@ -127,18 +127,25 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     power: 'normal',
   });
   const [stats, setStats] = useState<RelayStats>({
+    frames: 0,
+    averageFrameMs: 0,
     fps: 0,
     p50Ms: 0,
     p95Ms: 0,
     p99Ms: 0,
-    physicsMs: 0,
-    submitMs: 0,
-    firstFrameMs: 0,
-    heapMb: 0,
+    onePercentLowFps: 0,
+    p95PhysicsMs: 0,
+    p95SubmitMs: 0,
     drawCalls: 0,
     triangles: 0,
     geometries: 0,
     textures: 0,
+    firstFrameMs: 0,
+    heapMb: 0,
+    resolution: '0x0',
+    devicePixelRatio: 1,
+    preset: 'medium',
+    rendererName: '',
   });
   const startedRef = useRef(false);
   const pausedRef = useRef(true);
@@ -150,6 +157,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const modalOpenRef = useRef(false);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const performanceMonitorRef = useRef(new PerformanceMonitor({ windowSize: 300 }));
   const softwareRendererRef = useRef(false);
   const relaySyncInFlightRef = useRef(false);
   const relaySyncGenerationRef = useRef(0);
@@ -315,9 +323,6 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     const audioDirection = new THREE.Vector3();
     const playerMachine = playerMachineRef.current;
     const circuits = circuitsRef.current;
-    const frameTimes: number[] = [];
-    const physicsTimes: number[] = [];
-    const submitTimes: number[] = [];
     const fixedStep = 1 / 60;
     const displayState: RelayDisplayState = {
       power: 'normal',
@@ -431,9 +436,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         firstFrameMs = 0;
         sampleStart = performance.now();
         lastFrame = sampleStart;
-        frameTimes.length = 0;
-        physicsTimes.length = 0;
-        submitTimes.length = 0;
+        performanceMonitorRef.current.reset();
       },
     };
 
@@ -555,7 +558,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       } else {
         accumulator = 0;
       }
-      if (frames < 60) physicsTimes.push(performance.now() - physicsStartedAt);
+      const physicsMs = performance.now() - physicsStartedAt;
 
       if (!pausedRef.current) playerMachine.update(Math.min(rawDt, 0.5));
       const pose = playerMachine.pose;
@@ -630,10 +633,16 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       const submitStartedAt = performance.now();
       blockout.render();
       const submitMs = performance.now() - submitStartedAt;
-      if (frames < 60) submitTimes.push(submitMs);
       if (frames === 0) firstFrameMs = performance.now() - initStartedAt;
 
       const now = performance.now();
+      performanceMonitorRef.current.recordFrame(now - lastFrame, { physicsMs, submitMs });
+      performanceMonitorRef.current.setRendererStats({
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      });
       if (startedRef.current && now - lastHudUpdate > 100) {
         lastHudUpdate = now;
         const state: RelayDebugState = {
@@ -657,32 +666,27 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         setLookMethod(input.lookMethod);
       }
 
-      if (frames < 60) frameTimes.push(now - lastFrame);
       lastFrame = now;
       frames += 1;
       if (!statsCaptured && frames >= 2 && now - sampleStart >= 3000) {
         statsCaptured = true;
-        const sampleElapsed = now - sampleStart;
-        const sorted = [...frameTimes].sort((a, b) => a - b);
-        const sortedPhysics = [...physicsTimes].sort((a, b) => a - b);
-        const sortedSubmit = [...submitTimes].sort((a, b) => a - b);
-        const percentile = (values: number[], ratio: number) => values.length
-          ? Math.round(values[Math.min(values.length - 1, Math.floor(values.length * ratio))] * 10) / 10
-          : 0;
         const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+        const measured = performanceMonitorRef.current.snapshot();
         setStats({
-          fps: Math.round((frames / sampleElapsed) * 1000),
-          p50Ms: percentile(sorted, 0.5),
-          p95Ms: percentile(sorted, 0.95),
-          p99Ms: percentile(sorted, 0.99),
-          physicsMs: percentile(sortedPhysics, 0.95),
-          submitMs: percentile(sortedSubmit, 0.95),
+          ...measured,
+          fps: Math.round(measured.fps * 10) / 10,
+          p50Ms: Math.round(measured.p50Ms * 10) / 10,
+          p95Ms: Math.round(measured.p95Ms * 10) / 10,
+          p99Ms: Math.round(measured.p99Ms * 10) / 10,
+          onePercentLowFps: Math.round(measured.onePercentLowFps * 10) / 10,
+          p95PhysicsMs: Math.round(measured.p95PhysicsMs * 10) / 10,
+          p95SubmitMs: Math.round(measured.p95SubmitMs * 10) / 10,
           firstFrameMs: Math.round(firstFrameMs),
           heapMb: memory ? Math.round(memory.usedJSHeapSize / 1048576) : 0,
-          drawCalls: renderer.info.render.calls,
-          triangles: renderer.info.render.triangles,
-          geometries: renderer.info.memory.geometries,
-          textures: renderer.info.memory.textures,
+          resolution: `${renderer.domElement.width}x${renderer.domElement.height}`,
+          devicePixelRatio: renderer.getPixelRatio(),
+          preset: renderScaleRef.current,
+          rendererName: rendererName || 'UNKNOWN WEBGL RENDERER',
         });
       }
     });
@@ -749,6 +753,15 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           displayState.power = 'normal';
           setLocalLine(null);
           setEncounter(directorRef.current.snapshot);
+        },
+        startBenchmark() { sceneApiRef.current?.startBenchmark(); },
+        exportBenchmark() {
+          return performanceMonitorRef.current.exportReport({
+            preset: renderScaleRef.current,
+            view: directorRef.current.snapshot.phase,
+            resolution: `${renderer.domElement.width}x${renderer.domElement.height}`,
+            devicePixelRatio: renderer.getPixelRatio(),
+          });
         },
       };
     }
@@ -1022,21 +1035,29 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           className="relay-benchmark"
           data-benchmark
           data-fps={stats.fps}
+          data-average-frame-ms={stats.averageFrameMs}
           data-p50={stats.p50Ms}
           data-p95={stats.p95Ms}
           data-p99={stats.p99Ms}
-          data-physics-ms={stats.physicsMs}
-          data-submit-ms={stats.submitMs}
+          data-one-percent-low-fps={stats.onePercentLowFps}
+          data-physics-ms={stats.p95PhysicsMs}
+          data-submit-ms={stats.p95SubmitMs}
           data-first-frame-ms={stats.firstFrameMs}
           data-heap-mb={stats.heapMb}
           data-draw-calls={stats.drawCalls}
           data-triangles={stats.triangles}
           data-geometries={stats.geometries}
           data-textures={stats.textures}
+          data-resolution={stats.resolution}
+          data-device-pixel-ratio={stats.devicePixelRatio}
+          data-preset={stats.preset}
+          data-renderer={stats.rendererName}
         >
-          <span>RELAY 04 // SOFTWARE-WEBGL PROFILE</span>
+          <span>RELAY 04 // {stats.rendererName}</span>
           <strong>{stats.fps} FPS</strong>
-          <small>P95 {stats.p95Ms} ms // {stats.drawCalls} calls // {stats.triangles} tris</small>
+          <small>1% LOW {stats.onePercentLowFps} FPS // P95 {stats.p95Ms} ms</small>
+          <small>{stats.drawCalls} calls // {stats.triangles} tris // {stats.resolution} @ {stats.devicePixelRatio}x</small>
+          <small>{stats.preset.toUpperCase()} // {stats.geometries} geometries // {stats.textures} textures</small>
         </div>
       )}
     </main>

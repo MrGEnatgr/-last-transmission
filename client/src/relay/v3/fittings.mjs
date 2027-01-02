@@ -9,7 +9,8 @@ export function fittings(models,add){
   a.rotation.set(pitch,yaw,roll,'YXZ')
   const box=new T.Box3().setFromObject(a,true),size=box.getSize(new T.Vector3())
   a.position.sub(box.getCenter(new T.Vector3()))
-  let g=new T.Group();g.add(a);g.scale.set(w/size.x,h/size.y,d/size.z);g.position.set(x,y,z)
+   let g=new T.Group();g.add(a);g.scale.set(w/size.x,h/size.y,d/size.z);g.position.set(x,y,z)
+   g.updateMatrix();g.matrixAutoUpdate=false
   g.traverse(o=>{if(o.isMesh)o.receiveShadow=o.castShadow=true})
   parent.add(g);return g
  }

@@ -10,7 +10,8 @@ export function install(scene,models){
   const bounds=new T.Box3().setFromObject(obj,true),size=bounds.getSize(new T.Vector3())
   obj.position.sub(bounds.getCenter(new T.Vector3()));pivot.add(obj)
   pivot.scale.set(w/size.x,h/size.y,d/size.z)
-  pivot.position.set(x,y,z);pivot.rotation.y=yaw
+   pivot.position.set(x,y,z);pivot.rotation.y=yaw
+   pivot.updateMatrix();pivot.matrixAutoUpdate=false
   scene.add(pivot)
   obj.traverse(o=>{if(o.isMesh)o.receiveShadow=true})
   return pivot
