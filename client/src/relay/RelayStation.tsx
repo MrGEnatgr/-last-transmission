@@ -203,6 +203,10 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const submitTransmission = useCallback(async (text: string) => {
     await session.send(text);
     horrorSignalTrackerRef.current.markTransmission();
+    if (sessionRef.current.selectedChannel === '05') {
+      directorRef.current.recordConsequence('entity-contact');
+      setEncounter(directorRef.current.snapshot);
+    }
     const phase = directorRef.current.snapshot.phase;
     if (sessionRef.current.selectedChannel === '02' && (phase === 'promise' || phase === 'promise-pending') && /\bpromise\b|\bi will\b|\bi'll\b|trust me/i.test(text)) {
       directorRef.current.confirmPromise(true);
@@ -445,6 +449,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           else if (cue.effect === 'metal-contraction' && cue.position) radio.playMetalContraction(cue.position, options);
           else if (cue.effect === 'radio-static') radio.playStatic(0.18);
         } else if (cue.type === 'line') {
+          if (cue.speaker === 'entity') directorRef.current.recordConsequence('entity-contact');
+          if (cue.speaker === 'park' && /not what came through/i.test(cue.text)) directorRef.current.recordConsequence('wrong-number-evidence');
+          if (cue.speaker === 'entity' || (cue.speaker === 'park' && /not what came through/i.test(cue.text))) {
+            setEncounter(directorRef.current.snapshot);
+          }
           const survivorId = cue.speaker === 'ward' || cue.speaker === 'mercer' || cue.speaker === 'park' || cue.speaker === 'sokolov'
             ? cue.speaker
             : null;
@@ -478,6 +487,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           input.releasePointerLock();
         } else if (cue.type === 'outcome') {
           setHorrorOutcome(cue.outcome);
+          directorRef.current.recordConsequence(cue.outcome === 'looked' ? 'looked-behind' : 'refused-look');
+          setEncounter(directorRef.current.snapshot);
         }
       }
     };
@@ -1207,8 +1218,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       {workstation && !paused && encounter.finalDecision && encounter.finalDecision !== 'undecided' && (
         <section className="relay-ending" role="dialog" aria-label="Ending">
           <span>END OF WATCH</span>
-          <h2>{encounter.finalDecision === 'answer-vale' ? 'THE STATION KEEPS LISTENING' : 'SILENCE ON CHANNEL 02'}</h2>
-          <p>{encounter.finalDecision === 'answer-vale' ? 'You answered Vale. Mercer is still on the radio. The carrier never closes.' : 'You cut Carrier 05. Mercer returns. Whatever was outside is no longer transmitting.'}</p>
+          <h2>{encounter.endingTitle}</h2>
+          <p>{encounter.endingText}</p>
           <button type="button" onClick={() => void restart()} disabled={session.busy}>RESTART SHIFT</button>
         </section>
       )}

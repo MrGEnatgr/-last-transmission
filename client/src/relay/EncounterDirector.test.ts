@@ -219,4 +219,65 @@ describe('EncounterDirector', () => {
       text: 'Control? Why did you leave the radio? I can still hear you breathing.',
     });
   });
+
+  it('keeps default ending copy when no consequence was earned', () => {
+    const director = new EncounterDirector();
+    reachFifthSignal(director);
+    director.chooseFinalOutcome('answer-vale');
+
+    expect(director.snapshot.endingTitle).toBe('THE STATION KEEPS LISTENING');
+    expect(director.snapshot.endingText).toBe('You answered Vale. Mercer is still on the radio. The carrier never closes.');
+  });
+
+  it('uses entity contact and the operator log to vary the answer-vale epilogue', () => {
+    const director = new EncounterDirector();
+    reachFifthSignal(director);
+    director.recordConsequence('entity-contact');
+    director.inspectOperatorLog();
+    director.chooseFinalOutcome('answer-vale');
+
+    expect(director.snapshot.endingTitle).toBe('THE STATION REMEMBERS YOUR NAME');
+    expect(director.snapshot.endingText).toContain('operator ID');
+    expect(director.snapshot.consequences).toContain('other-operator');
+  });
+
+  it('uses contradictory evidence to vary the cut-carrier epilogue', () => {
+    const director = new EncounterDirector();
+    reachFifthSignal(director);
+    director.recordConsequence('wrong-number-evidence');
+    director.chooseFinalOutcome('cut-carrier');
+
+    expect(director.snapshot.endingTitle).toBe('SILENCE WITH EVIDENCE');
+    expect(director.snapshot.endingText).toContain('contradictory instructions');
+  });
+
+  it('records promise, branch and power consequences automatically', () => {
+    const director = new EncounterDirector();
+    director.start();
+    advance(director, 6.1);
+    director.confirmPromise(true);
+    advance(director, 4.6);
+    advance(director, 0.1, RELAY_LAYOUT.points.airlock.x, RELAY_LAYOUT.points.airlock.z);
+    advance(director, 0.1, RELAY_LAYOUT.points.breaker.x, RELAY_LAYOUT.points.breaker.z);
+    director.restorePower();
+
+    expect(director.snapshot.consequences).toEqual(expect.arrayContaining([
+      'promise-kept',
+      'continued',
+      'power-restored',
+    ]));
+  });
+
+  it('keeps both endings reachable after recording every consequence', () => {
+    for (const outcome of ['answer-vale', 'cut-carrier'] as const) {
+      const director = new EncounterDirector();
+      reachFifthSignal(director, true);
+      for (const consequence of ['entity-contact', 'other-operator', 'wrong-number-evidence', 'looked-behind', 'refused-look'] as const) {
+        director.recordConsequence(consequence);
+      }
+      expect(director.chooseFinalOutcome(outcome)).toBe(true);
+      expect(director.snapshot.finalDecision).toBe(outcome);
+      expect(director.snapshot.endingText.length).toBeGreaterThan(20);
+    }
+  });
 });

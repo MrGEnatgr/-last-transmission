@@ -18,6 +18,17 @@ export type PromiseState = 'none' | 'made' | 'declined' | 'unconfirmed';
 export type EncounterBranch = 'undecided' | 'returned' | 'continued';
 export type FinalChoice = 'answer-vale' | 'cut-carrier';
 export type FinalDecision = 'undecided' | FinalChoice;
+export type NarrativeConsequence =
+  | 'promise-kept'
+  | 'promise-declined'
+  | 'returned'
+  | 'continued'
+  | 'power-restored'
+  | 'entity-contact'
+  | 'other-operator'
+  | 'wrong-number-evidence'
+  | 'looked-behind'
+  | 'refused-look';
 
 export interface OperatorLogEntry {
   id: string;
@@ -36,6 +47,9 @@ export interface EncounterSnapshot {
   operatorLogInspected?: boolean;
   finalDecision?: FinalDecision;
   objective: string;
+  consequences: NarrativeConsequence[];
+  endingTitle: string;
+  endingText: string;
 }
 
 export type EncounterEvent =
@@ -70,6 +84,9 @@ export class EncounterDirector {
   private operatorLogInspected = false;
   private finalDecision: FinalDecision = 'undecided';
   private objective = 'Establish the Vesper link.';
+  private consequences = new Set<NarrativeConsequence>();
+  private endingTitle = '';
+  private endingText = '';
   private phaseElapsed = 0;
   private events: EncounterEvent[] = [];
 
@@ -86,6 +103,9 @@ export class EncounterDirector {
       operatorLogInspected: this.operatorLogInspected,
       finalDecision: this.finalDecision,
       objective: this.objective,
+      consequences: [...this.consequences],
+      endingTitle: this.endingTitle,
+      endingText: this.endingText,
     };
   }
 
@@ -106,6 +126,7 @@ export class EncounterDirector {
   confirmPromise(made: boolean): void {
     if (this.phase !== 'promise' && this.phase !== 'promise-pending') return;
     this.promise = made ? 'made' : 'declined';
+    this.consequences.add(made ? 'promise-kept' : 'promise-declined');
     this.phase = 'countdown';
     this.phaseElapsed = 0;
     this.objective = 'Remain available. Monitor the local relay feed.';
@@ -119,6 +140,7 @@ export class EncounterDirector {
     this.power = 'restored';
     this.shutterOpen = true;
     this.relaySynced = false;
+    this.consequences.add('power-restored');
     this.objective = 'Return to the workstation and check all channels.';
     this.events.push(
       { type: 'power', state: 'restored' },
@@ -148,6 +170,7 @@ export class EncounterDirector {
     if (this.phase !== 'complete') return [];
     if (!this.operatorLogInspected) {
       this.operatorLogInspected = true;
+      this.consequences.add('other-operator');
       this.events.push(
         { type: 'horror', source: 'operator-log' },
         { type: 'line', speaker: 'system', text: 'OPERATOR LOG // THE FINAL ENTRY IS DATED TOMORROW.' },
@@ -179,19 +202,32 @@ export class EncounterDirector {
     this.objective = answered
       ? 'Carrier 05 answered. Keep the relay open.'
       : 'Carrier 05 cut. Keep Mercer on Channel 02.';
+    const ending = this.endingFor(outcome);
+    this.endingTitle = ending.title;
+    this.endingText = ending.text;
+    const defaultEnding = answered
+      ? ending.title === 'THE STATION KEEPS LISTENING'
+      : ending.title === 'SILENCE ON CHANNEL 02';
+    const eventText = defaultEnding
+      ? answered
+        ? 'You answer Vale. The carrier steadies; the station keeps listening.'
+        : 'You cut Carrier 05. Mercer returns on Channel 02; the station falls silent.'
+      : ending.text;
     this.events.push(
       { type: 'horror', source: 'decision' },
       { type: 'decision', outcome },
       {
         type: 'line',
         speaker: 'system',
-        text: answered
-          ? 'You answer Vale. The carrier steadies; the station keeps listening.'
-          : 'You cut Carrier 05. Mercer returns on Channel 02; the station falls silent.',
+        text: eventText,
       },
       { type: 'objective', text: this.objective },
     );
     return true;
+  }
+
+  recordConsequence(consequence: NarrativeConsequence): void {
+    if (this.phase !== 'idle') this.consequences.add(consequence);
   }
 
   update(dt: number, position: Point2, atWorkstation: boolean): void {
@@ -285,9 +321,11 @@ export class EncounterDirector {
     if (this.phase === 'separation' && this.branch === 'undecided') {
       if (Math.hypot(position.x - RADIO_POINT.x, position.z - RADIO_POINT.z) < BRANCH_RADIUS) {
         this.branch = 'returned';
+        this.consequences.add('returned');
         this.events.push({ type: 'line', speaker: 'mercer', text: 'Good. You came back. The breaker is in the electrical room.' });
       } else if (Math.hypot(position.x - BREAKER_POINT.x, position.z - BREAKER_POINT.z) < BRANCH_RADIUS) {
         this.branch = 'continued';
+        this.consequences.add('continued');
         this.events.push({ type: 'line', speaker: 'mercer', text: 'Keep moving. The relay breaker is ahead of you.' });
       }
     }
@@ -301,5 +339,49 @@ export class EncounterDirector {
     const drained = this.events;
     this.events = [];
     return drained;
+  }
+
+  private endingFor(outcome: FinalChoice): { title: string; text: string } {
+    if (outcome === 'answer-vale') {
+      if (this.consequences.has('entity-contact') && this.consequences.has('other-operator')) {
+        return {
+          title: 'THE STATION REMEMBERS YOUR NAME',
+          text: 'You answered Vale with the log open. Mercer is still on Channel 02. The carrier repeats your operator ID.',
+        };
+      }
+      if (this.consequences.has('looked-behind')) {
+        return {
+          title: 'THE ROOM KEEPS WATCH',
+          text: 'You answered Vale and looked behind the chair. Mercer is still on the radio. The carrier never closes.',
+        };
+      }
+      if (this.consequences.has('refused-look')) {
+        return {
+          title: 'THE CARRIER LEARNS YOUR ROUTINE',
+          text: 'You answered Vale without looking back. Mercer is still on the radio. Something behind the chair now knows your routine.',
+        };
+      }
+      return {
+        title: 'THE STATION KEEPS LISTENING',
+        text: 'You answered Vale. Mercer is still on the radio. The carrier never closes.',
+      };
+    }
+
+    if (this.consequences.has('wrong-number-evidence')) {
+      return {
+        title: 'SILENCE WITH EVIDENCE',
+        text: 'You cut Carrier 05 after catching the contradictory instructions. Mercer returns. The station falls silent.',
+      };
+    }
+    if (this.consequences.has('looked-behind')) {
+      return {
+        title: 'SILENCE IN AN EMPTY ROOM',
+        text: 'You cut Carrier 05 and looked behind the chair. Mercer returns. The room is empty, but the breathing does not stop.',
+      };
+    }
+    return {
+      title: 'SILENCE ON CHANNEL 02',
+      text: 'You cut Carrier 05. Mercer returns. Whatever was outside is no longer transmitting.',
+    };
   }
 }
