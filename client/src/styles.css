@@ -817,6 +817,7 @@ kbd { min-width: 20px; padding: 2px 4px; border: 1px solid #3b4632; border-radiu
 .relay-status strong { color: #c5d7b3; font-family: var(--condensed); font-size: 13px; letter-spacing: 0.12em; }
 .relay-status small { color: #718165; font-size: 7px; }
 .relay-controls { position: absolute; left: 20px; bottom: 18px; color: #59684f; font-size: 7px; }
+.relay-directional-caption { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 7px 10px; border: 1px solid #59684f; background: rgba(6,9,5,.86); color: #b9c8aa; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; }
 .relay-start, .relay-pause { position: absolute; z-index: 5; width: min(520px, 88vw); padding: 30px; border: 1px solid #46523b; background: linear-gradient(180deg, rgba(24,30,20,0.96), rgba(8,11,7,0.98)); box-shadow: 0 30px 100px rgba(0,0,0,0.8), inset 0 1px rgba(255,255,255,0.06); }
 .relay-start { left: 50%; top: 50%; transform: translate(-50%,-50%); text-align: center; }
 .relay-start > span, .relay-pause > span { color: #708063; font-size: 8px; letter-spacing: 0.16em; }

@@ -13,11 +13,12 @@ export interface EnvironmentalSample {
 const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value));
 
 export class EnvironmentalDynamics {
-  sample(power: RelayPowerState, elapsed: number, reducedMotion = false): EnvironmentalSample {
+  sample(power: RelayPowerState, elapsed: number, reducedMotion = false, flashingReduction = false): EnvironmentalSample {
     const stormIntensity = clamp(0.56 + Math.sin(elapsed * 0.113) * 0.22 + Math.sin(elapsed * 0.037 + 1.7) * 0.14, 0.18, 0.96);
     const powered = power === 'normal' || power === 'restored';
     const antennaSignal = clamp(0.58 + Math.sin(elapsed * 0.47) * 0.18 + Math.sin(elapsed * 1.31) * 0.08, 0.2, 0.95);
-    const motionScale = reducedMotion ? 0.15 : 1;
+    const motionScale = reducedMotion ? 0.15 : flashingReduction ? 0.45 : 1;
+    const flickerScale = flashingReduction ? 0.2 : 1;
 
     let tubeA = 0;
     let tubeB = 0;
@@ -33,17 +34,17 @@ export class EnvironmentalDynamics {
       lampInstability = Math.max(0, Math.sin(elapsed * 0.73) - 0.965) * 0.35 * motionScale;
     } else if (power === 'unstable') {
       const wave = clamp(Math.max(0, Math.sin(elapsed * 23)) * 0.75 + Math.max(0, Math.sin(elapsed * 7.1)) * 0.25);
-      const dip = wave > 0.72 ? 0.42 : 1;
+      const dip = wave > 0.72 ? (flashingReduction ? 0.72 : 0.42) : 1;
       tubeA = 0.62 * dip;
       tubeB = 0.42 * dip;
       fixtureVibration = (0.2 + wave * 0.65) * motionScale;
       lampInstability = wave * 0.55 * motionScale;
       interference = 0.18 + wave * 0.32;
     } else if (power === 'brownout') {
-      tubeA = 0.24 + (Math.sin(elapsed * 31) > 0.2 ? 0.16 : 0.01);
+      tubeA = flashingReduction ? 0.24 : 0.24 + (Math.sin(elapsed * 31) > 0.2 ? 0.16 : 0.01);
       tubeB = 0.035;
       fixtureVibration = 0.08 * motionScale;
-      lampInstability = 0.12 * motionScale;
+      lampInstability = 0.12 * motionScale * flickerScale;
       interference = 0.42;
     } else if (power === 'restored') {
       const ignition = clamp(elapsed / 1.8);

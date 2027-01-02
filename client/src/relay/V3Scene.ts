@@ -34,6 +34,7 @@ export interface V3SceneBuild {
   setFlashlight: (on: boolean) => void;
   setSeated: (seated: boolean) => void;
   setReducedMotion: (reduced: boolean) => void;
+  setFlashingReduction: (reduced: boolean) => void;
   getEnvironmentalSample: () => EnvironmentalSample;
   setWindowPresence: (active: boolean) => void;
   setChairShift: (active: boolean) => void;
@@ -269,6 +270,7 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
   let quality: 'low' | 'medium' | 'high' = 'medium';
   let seated = false;
   let reducedMotion = false;
+  let flashingReduction = false;
   let stormGust = false;
   let windowPresenceTarget = 0;
   let windowPresenceAmount = 0;
@@ -315,6 +317,7 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
     setFlashlight(on) { flashlightRoot.visible = on; flashlight.setPower(on); },
     setSeated(next) { seated = next; },
     setReducedMotion(next) { reducedMotion = next; },
+    setFlashingReduction(next) { flashingReduction = next; },
     getEnvironmentalSample() { return environmentalSample; },
     setWindowPresence(active) { windowPresenceTarget = active ? 0.72 : 0; windowPresence.visible = active || windowPresenceAmount > 0.01; },
     setChairShift(active) { chairShiftTarget = active ? 0.14 : 0; },
@@ -337,7 +340,7 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
     update(dt, elapsed, state) {
       if (state.power === 'restored' && restoredAt < 0) restoredAt = elapsed;
       const lightingElapsed = restoredAt < 0 ? elapsed : elapsed - restoredAt;
-      environmentalSample = environmentalDynamics.sample(state.power, elapsed, reducedMotion);
+      environmentalSample = environmentalDynamics.sample(state.power, elapsed, reducedMotion, flashingReduction);
       fixture.setMode(state.power, lightingElapsed, environmentalSample);
       const powered = state.power === 'normal' || state.power === 'restored';
       ceilingFeed.visible = powered; warm.visible = powered; lamp.power(powered, powered); lamp.light.intensity = 3.6 * (1 - environmentalSample.lampInstability * 0.35); crt.power(powered); crtGlow.intensity = powered ? 1.4 - environmentalSample.interference * 0.35 : 0.25;

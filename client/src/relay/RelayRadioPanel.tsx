@@ -12,6 +12,7 @@ interface RelayRadioPanelProps {
   busy: boolean;
   error: string | null;
   localLine: PublicTransmission | null;
+  subtitles: boolean;
   promiseChoice: boolean;
   promisePending: boolean;
   relaySync: 'idle' | 'pending' | 'confirmed' | 'failed';
@@ -75,21 +76,23 @@ export function RelayRadioPanel(props: RelayRadioPanelProps) {
         })}
       </div>
 
-      <div className="relay-subtitles" aria-live="polite">
-        {props.localLine && (
-          <div className={`relay-subtitle ${props.localLine.speaker}`}>
-            <span>{speakerLabel(props.localLine)}</span>
-            <p>{props.localLine.text}</p>
-          </div>
-        )}
-        {recent.map((entry) => (
-          <div key={entry.id} className={`relay-subtitle ${entry.speaker}`}>
-            <span>{speakerLabel(entry)}</span>
-            <p>{entry.text}</p>
-          </div>
-        ))}
-        {!props.localLine && recent.length === 0 && <p className="relay-subtitle-empty">AWAITING CARRIER</p>}
-      </div>
+      {props.subtitles && (
+        <div className="relay-subtitles" aria-live="polite">
+          {props.localLine && (
+            <div className={`relay-subtitle ${props.localLine.speaker}`}>
+              <span>{speakerLabel(props.localLine)}</span>
+              <p>{props.localLine.text}</p>
+            </div>
+          )}
+          {recent.map((entry) => (
+            <div key={entry.id} className={`relay-subtitle ${entry.speaker}`}>
+              <span>{speakerLabel(entry)}</span>
+              <p>{entry.text}</p>
+            </div>
+          ))}
+          {!props.localLine && recent.length === 0 && <p className="relay-subtitle-empty">AWAITING CARRIER</p>}
+        </div>
+      )}
 
       {props.promiseChoice && (
         <div className="relay-promise" role="group" aria-label="Mercer asks for a promise">

@@ -50,6 +50,14 @@ describe('EnvironmentalDynamics', () => {
     expect(reduced.lampInstability).toBeLessThan(normal.lampInstability);
   });
 
+  it('reduces sharp flicker when flashing reduction is enabled', () => {
+    const dynamics = new EnvironmentalDynamics();
+    const normal = dynamics.sample('brownout', 1.1, false, false);
+    const reduced = dynamics.sample('brownout', 1.1, false, true);
+    expect(reduced.tubeA).toBeCloseTo(0.24);
+    expect(reduced.lampInstability).toBeLessThan(normal.lampInstability);
+  });
+
   it('is deterministic and varies storm intensity over time', () => {
     const first = new EnvironmentalDynamics();
     const second = new EnvironmentalDynamics();

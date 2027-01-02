@@ -25,6 +25,8 @@ import { HorrorSignalTracker, isDirectionVisible } from './HorrorSignalTracker.j
 import { HorrorEncounterRuntime } from './HorrorEncounterRuntime.js';
 import type { HorrorCue } from './HorrorEncounterRuntime.js';
 import { EnvironmentalEventScheduler } from './EnvironmentalEventScheduler.js';
+import { loadRelaySettings, saveRelaySettings } from './RelaySettings.js';
+import { directionalCaption as describeDirection } from './DirectionalCaption.js';
 import { DEFAULT_BUS_VOLUMES } from '../audio/mixer.js';
 import type { AudioBus } from '../audio/mixer.js';
 import { RelayRadioPanel } from './RelayRadioPanel.js';
@@ -104,11 +106,26 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [flashlight, setFlashlight] = useState(false);
   const [focusLabel, setFocusLabel] = useState<string | null>(null);
   const [lastInteraction, setLastInteraction] = useState<string | null>(null);
-  const [sensitivity, setSensitivity] = useState(0.0022);
-  const [fov, setFov] = useState(68);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const [renderScale, setRenderScale] = useState<'low' | 'medium' | 'high'>('medium');
-  const [busVolumes, setBusVolumes] = useState<Record<AudioBus, number>>({ ...DEFAULT_BUS_VOLUMES });
+  const [initialSettings] = useState(loadRelaySettings);
+  const [sensitivity, setSensitivity] = useState(initialSettings.sensitivity);
+  const [fov, setFov] = useState(initialSettings.fov);
+  const [reducedMotion, setReducedMotion] = useState(initialSettings.reducedMotion);
+  const [renderScale, setRenderScale] = useState<'low' | 'medium' | 'high'>(initialSettings.renderScale);
+  const [headBob, setHeadBob] = useState(initialSettings.headBob);
+  const [cameraSway, setCameraSway] = useState(initialSettings.cameraSway);
+  const [flashingReduction, setFlashingReduction] = useState(initialSettings.flashingReduction);
+  const [subtitles, setSubtitles] = useState(initialSettings.subtitles);
+  const [directionalCaptions, setDirectionalCaptions] = useState(initialSettings.directionalCaptions);
+  const [busVolumes, setBusVolumes] = useState<Record<AudioBus, number>>(initialSettings.busVolumes);
+  const [directionalCaption, setDirectionalCaption] = useState<string | null>(null);
+  const sensitivityRef = useRef(sensitivity);
+  const headBobRef = useRef(headBob);
+  const cameraSwayRef = useRef(cameraSway);
+  const directionalCaptionsRef = useRef(directionalCaptions);
+  sensitivityRef.current = sensitivity;
+  headBobRef.current = headBob;
+  cameraSwayRef.current = cameraSway;
+  directionalCaptionsRef.current = directionalCaptions;
   const renderScaleRef = useRef(renderScale);
   renderScaleRef.current = renderScale;
   const [assetReady, setAssetReady] = useState(false);
@@ -193,6 +210,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     isBreakerOpen: () => boolean;
     setFlashlight: (on: boolean) => void;
     setReducedMotion: (reduced: boolean) => void;
+    setFlashingReduction: (reduced: boolean) => void;
     getEnvironmentalSample: () => { interference: number; stormIntensity: number; antennaSignal: number };
     setWindowPresence: (active: boolean) => void;
     setChairShift: (active: boolean) => void;
@@ -440,6 +458,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       for (const cue of cues) {
         if (cue.type === 'sound') {
           const options = { occlusion: cue.occlusion ?? 0 };
+          if (cue.position && directionalCaptionsRef.current) {
+            const direction = describeDirection(controller.position, cue.position, controller.yaw);
+            setDirectionalCaption(`${cue.effect.replaceAll('-', ' ').toUpperCase()} // ${direction}`);
+            const timer = window.setTimeout(() => setDirectionalCaption(null), 2500);
+            horrorVisualTimers.push(timer);
+          }
           if (cue.effect === 'knock' && cue.position) radio.playKnock(cue.position, options);
           else if (cue.effect === 'chair' && cue.position) radio.playChair(cue.position, options);
           else if (cue.effect === 'breathing-channel') radio.playBreathingChannel(options);
@@ -542,6 +566,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       isBreakerOpen() { return blockout.isBreakerOpen(); },
       setFlashlight(on) { blockout.setFlashlight(on); },
       setReducedMotion(reduced) { blockout.setReducedMotion(reduced); },
+      setFlashingReduction(reduced) { blockout.setFlashingReduction(reduced); },
       getEnvironmentalSample() { return blockout.getEnvironmentalSample(); },
       setWindowPresence(active) { blockout.setWindowPresence(active); },
       setChairShift(active) { blockout.setChairShift(active); },
@@ -574,10 +599,10 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       if (startedRef.current && !pausedRef.current) {
         input.poll(dt);
         const look = input.consumeLookDelta();
-        if (!modalOpenRef.current) playerMachine.addLook(look.x, look.y, sensitivity);
+        if (!modalOpenRef.current) playerMachine.addLook(look.x, look.y, sensitivityRef.current);
         const halfTurnPressed = input.consumePressed('halfTurn');
         if (!modalOpenRef.current && playerMachine.state === 'STANDING' && halfTurnPressed) {
-          playerMachine.addLook(Math.PI / sensitivity, 0, sensitivity);
+          playerMachine.addLook(Math.PI / sensitivityRef.current, 0, sensitivityRef.current);
         }
         const flashlightPressed = input.consumePressed('flashlight');
         if (flashlightPressed && !modalOpenRef.current) {
@@ -689,7 +714,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       controller.pitch = pose.pitch;
       if (playerMachine.state === 'STANDING') {
         camera.position.set(controller.position.x, controller.eyeHeight, controller.position.z);
-        if (!controller.reducedMotion && controller.speed > 0.1) {
+        if (headBobRef.current && !controller.reducedMotion && controller.speed > 0.1) {
           bobTime += dt * controller.speed * 4.2;
           camera.position.y += Math.sin(bobTime) * 0.008;
         }
@@ -700,6 +725,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         }
       }
       camera.rotation.set(controller.pitch, controller.yaw, 0, 'YXZ');
+      camera.rotation.z = cameraSwayRef.current && !controller.reducedMotion && !pausedRef.current
+        ? Math.sin(elapsed * 0.67) * 0.0015
+        : 0;
       blockout.setSeated(playerMachine.state === 'SEATED' || playerMachine.state === 'OPERATING_RADIO' || playerMachine.state === 'INSPECTING');
 
       const radio = sessionRef.current.getRadioAudio();
@@ -987,16 +1015,32 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     }
     playerMachineRef.current.setReducedMotion(reducedMotion);
     sceneApiRef.current?.setReducedMotion(reducedMotion);
+    sceneApiRef.current?.setFlashingReduction(flashingReduction);
     if (cameraRef.current) {
       cameraRef.current.fov = fov;
       cameraRef.current.updateProjectionMatrix();
     }
-  }, [sensitivity, fov, reducedMotion]);
+  }, [sensitivity, fov, reducedMotion, flashingReduction]);
 
   useEffect(() => {
     const radio = session.getRadioAudio();
     for (const [bus, volume] of Object.entries(busVolumes)) radio.setBusVolume(bus as AudioBus, volume);
   }, [busVolumes, session.getRadioAudio]);
+
+  useEffect(() => {
+    saveRelaySettings({
+      sensitivity,
+      fov,
+      reducedMotion,
+      renderScale,
+      headBob,
+      cameraSway,
+      flashingReduction,
+      subtitles,
+      directionalCaptions,
+      busVolumes,
+    });
+  }, [sensitivity, fov, reducedMotion, renderScale, headBob, cameraSway, flashingReduction, subtitles, directionalCaptions, busVolumes]);
 
   useEffect(() => {
     if (controller.phase === 'receiving' || controller.phase === 'processing') playerMachineRef.current.beginTransmission();
@@ -1184,6 +1228,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
             {lastInteraction && <small>LAST // {lastInteraction.toUpperCase()}</small>}
           </div>
           <div className="relay-controls">WASD MOVE // E SIT / STAND // SPACE TRANSMIT // F TORCH // Q HALF-TURN // TAB RADIO</div>
+          {directionalCaptions && directionalCaption && <div className="relay-directional-caption" role="status">{directionalCaption}</div>}
         </div>
       )}
       {workstation && !paused && (
@@ -1196,6 +1241,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           busy={session.busy}
           error={relayError ?? session.error}
           localLine={localLine}
+          subtitles={subtitles}
           promiseChoice={encounter.phase === 'promise' || encounter.phase === 'promise-pending'}
           promisePending={encounter.phase === 'promise-pending'}
           relaySync={relaySync}
@@ -1259,6 +1305,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           <label>MOUSE SENSITIVITY <input type="range" min="0.0008" max="0.005" step="0.0001" value={sensitivity} onChange={(event) => setSensitivity(Number(event.target.value))} /></label>
           <label>FIELD OF VIEW <input type="range" min="55" max="85" step="1" value={fov} onChange={(event) => setFov(Number(event.target.value))} /></label>
           <label className="relay-check"><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> REDUCED MOTION</label>
+          <label className="relay-check"><input type="checkbox" checked={headBob} onChange={(event) => setHeadBob(event.target.checked)} /> HEAD BOB</label>
+          <label className="relay-check"><input type="checkbox" checked={cameraSway} onChange={(event) => setCameraSway(event.target.checked)} /> CAMERA SWAY</label>
+          <label className="relay-check"><input type="checkbox" checked={flashingReduction} onChange={(event) => setFlashingReduction(event.target.checked)} /> REDUCE FLASHING</label>
+          <label className="relay-check"><input type="checkbox" checked={subtitles} onChange={(event) => setSubtitles(event.target.checked)} /> SUBTITLES</label>
+          <label className="relay-check"><input type="checkbox" checked={directionalCaptions} onChange={(event) => setDirectionalCaptions(event.target.checked)} /> DIRECTIONAL SOUND CAPTIONS</label>
           <label>GRAPHICS <select value={renderScale} onChange={(event) => setRenderScale(event.target.value as typeof renderScale)}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></label>
           <fieldset className="relay-audio-settings">
             <legend>AUDIO MIX</legend>
