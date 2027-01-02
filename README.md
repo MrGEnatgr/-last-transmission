@@ -149,6 +149,12 @@ V3 playable Relay baseline (`integration/v3-environment`):
 http://localhost:5173/?visual=relay
 ```
 
+M4 psychological-horror build with the interactive hackathon guide:
+
+```text
+http://localhost:5173/?visual=relay&demo=1
+```
+
 Relay 04 benchmark overlay:
 
 ```text
@@ -193,6 +199,15 @@ npm run test:e2e
 Playwright uses the running dev server when available and starts one automatically otherwise.
 
 ## Current development status
+
+**M4 psychological horror (`feature/m4-psychological-horror`):**
+
+- 346 unit/integration tests pass across 75 files.
+- Typecheck and production build pass.
+- `npm audit --omit=dev` reports 0 vulnerabilities.
+- Full Chromium E2E: 12/12 passed across bounded serial groups, including both V3 viewport loops.
+- Ten deterministic adaptive horror encounters, spatial audio buses, environmental responsiveness, deeper survivor/Channel 05 behavior, earned ending variations, persisted accessibility settings and an interactive 4–6 minute demo are implemented.
+- Live Step 5/StepAudio, RTX 2070 performance and human fear/motion-comfort testing remain unverified.
 
 **V3 integration (`integration/v3-environment`):**
 
@@ -250,6 +265,21 @@ V3 captures are stored in [docs/screenshots/v3/](docs/screenshots/v3/). The [192
 - [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json)
 - [V3 screenshots](docs/screenshots/v3/)
 
+### M4 psychological horror
+
+- [M4_IMPLEMENTATION.md](M4_IMPLEMENTATION.md)
+- [HORROR_DIRECTOR.md](HORROR_DIRECTOR.md)
+- [HORROR_ENCOUNTERS.md](HORROR_ENCOUNTERS.md)
+- [SPATIAL_AUDIO.md](SPATIAL_AUDIO.md)
+- [AI_CHARACTER_BEHAVIOR.md](AI_CHARACTER_BEHAVIOR.md)
+- [CHANNEL_05.md](CHANNEL_05.md)
+- [STORY_AND_ENDINGS.md](STORY_AND_ENDINGS.md)
+- [HACKATHON_DEMO_GUIDE.md](HACKATHON_DEMO_GUIDE.md)
+- [PERFORMANCE_REPORT_M4.md](PERFORMANCE_REPORT_M4.md)
+- [TEST_RESULTS_M4.md](TEST_RESULTS_M4.md)
+- [PLAYTEST_REPORT_M4.md](PLAYTEST_REPORT_M4.md)
+- [M4_REVIEW_REPORT.md](M4_REVIEW_REPORT.md)
+
 ### Legacy M2/M2.5 documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -290,6 +320,9 @@ V3 captures are stored in [docs/screenshots/v3/](docs/screenshots/v3/). The [192
 
 ## Current limitations
 
+- M4 live Step 5/StepAudio calls require authorized funded credentials and a measured smoke test; the current evidence uses labeled deterministic/browser fallbacks.
+- M4 RTX 2070 frame pacing, GPU memory and 60 FPS remain unmeasured; current performance evidence is SwiftShader software WebGL.
+- M4 human blind playtesting for fear, comprehension, motion comfort and subjective audio balance remains outstanding.
 - The two Tripo production assets were supplied pre-generated and integrated without regeneration; no live provider calls were performed, and StepFun mock mode is explicitly labeled.
 - Tripo usage rights and license evidence are not bundled and must be checked before release.
 - Full Chromium E2E passed 12/12; see [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md).

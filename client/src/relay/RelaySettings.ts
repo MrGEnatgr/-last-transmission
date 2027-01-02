@@ -47,11 +47,19 @@ function browserStorage(): SettingsStorage | null {
   }
 }
 
+function prefersReducedMotion(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export function loadRelaySettings(storage: SettingsStorage | null = browserStorage()): RelaySettings {
   if (!storage) return { ...DEFAULT_RELAY_SETTINGS, busVolumes: { ...DEFAULT_RELAY_SETTINGS.busVolumes } };
   try {
     const raw = storage.getItem?.(RELAY_SETTINGS_KEY) ?? null;
-    if (!raw) return { ...DEFAULT_RELAY_SETTINGS, busVolumes: { ...DEFAULT_RELAY_SETTINGS.busVolumes } };
+    if (!raw) return { ...DEFAULT_RELAY_SETTINGS, reducedMotion: prefersReducedMotion(), busVolumes: { ...DEFAULT_RELAY_SETTINGS.busVolumes } };
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_RELAY_SETTINGS, busVolumes: { ...DEFAULT_RELAY_SETTINGS.busVolumes } };
     const value = parsed as Partial<RelaySettings>;

@@ -41,7 +41,7 @@ function GameApp() {
   const [booting, setBooting] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const controller = usePushToTalk({
-    onSubmit: session.send,
+    onSubmit: async (transcript) => { await session.send(transcript); },
     disabled: !session.poweredOn || session.receiving || session.busy,
     sessionId: () => session.state?.sessionId ?? null,
   });

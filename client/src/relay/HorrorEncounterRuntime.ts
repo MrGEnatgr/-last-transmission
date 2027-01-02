@@ -13,7 +13,7 @@ export type HorrorSound =
   | 'radio-static';
 
 export type HorrorCue =
-  | { type: 'sound'; effect: HorrorSound; position?: { x: number; y: number; z: number }; occlusion?: number }
+  | { type: 'sound'; effect: HorrorSound; position?: { x: number; y: number; z: number }; occlusion?: number; delay?: number; key?: string }
   | { type: 'line'; speaker: HorrorSpeaker; text: string }
   | { type: 'visual'; effect: HorrorVisual; duration: number }
   | { type: 'choice'; id: 'do-not-turn-around'; prompt: string }
@@ -29,7 +29,6 @@ export interface HorrorEncounterSnapshot {
 const AIRLOCK = { x: 0, y: 1.25, z: 5.85 };
 const DESK = { x: -0.25, y: 0.55, z: 0.72 };
 const WALL = { x: 2.75, y: 1.35, z: 2.7 };
-const BREAKER = { x: 2.75, y: 1.35, z: 3.7 };
 
 function priorPhrase(text: string): string {
   const cleaned = text
@@ -57,8 +56,8 @@ export class HorrorEncounterRuntime {
     if (event.id === 'third-knock') {
       this.flags.add('two-knocks');
       return [
-        { type: 'sound', effect: 'knock', position: AIRLOCK, occlusion: 0.25 },
-        { type: 'sound', effect: 'knock', position: AIRLOCK, occlusion: 0.25 },
+        { type: 'sound', effect: 'knock', position: AIRLOCK, occlusion: 0.25, delay: 0, key: 'knock-airlock-1' },
+        { type: 'sound', effect: 'knock', position: AIRLOCK, occlusion: 0.25, delay: 0.65, key: 'knock-airlock-2' },
       ];
     }
     if (event.id === 'window') {
@@ -86,7 +85,7 @@ export class HorrorEncounterRuntime {
         { type: 'line', speaker: 'entity', text: `You said: “${priorPhrase(signals.priorTransmission)}.” I kept that part.` },
       ];
     }
-    if (event.id === 'breaker') return [{ type: 'sound', effect: 'footsteps-behind', position: BREAKER, occlusion: 0.35 }];
+    if (event.id === 'breaker') return [{ type: 'sound', effect: 'footsteps-behind', occlusion: 0.35, key: 'breaker-step-1' }];
     if (event.id === 'wrong-number') {
       this.flags.add('wrong-number-first');
       return [{ type: 'line', speaker: 'ward', text: 'I have instructions from the operator. They say to leave the reserve breaker alone.' }];
@@ -115,7 +114,7 @@ export class HorrorEncounterRuntime {
 
     if (this.active === 'third-knock' && this.elapsed >= 5 && !this.flags.has('third-knock')) {
       this.flags.add('third-knock');
-      cues.push({ type: 'sound', effect: 'knock', position: this.variation === 1 ? WALL : DESK, occlusion: 0.55 });
+      cues.push({ type: 'sound', effect: 'knock', position: this.variation === 1 ? WALL : DESK, occlusion: 0.55, key: 'knock-close' });
     }
 
     if (this.active === 'window') {
@@ -147,7 +146,7 @@ export class HorrorEncounterRuntime {
 
     if (this.active === 'breaker' && this.elapsed >= 2.4 && !this.flags.has('breaker-second-step')) {
       this.flags.add('breaker-second-step');
-      cues.push({ type: 'sound', effect: 'footsteps-behind', position: { x: 1.9, y: 1.35, z: 3.2 }, occlusion: 0.5 });
+      cues.push({ type: 'sound', effect: 'footsteps-behind', occlusion: 0.5, key: 'breaker-step-2' });
     }
 
     if (this.active === 'wrong-number') {
@@ -174,6 +173,14 @@ export class HorrorEncounterRuntime {
     if (this.active === 'other-operator' && this.elapsed >= 5 && !this.flags.has('other-operator-end')) {
       this.flags.add('other-operator-end');
       cues.push({ type: 'line', speaker: 'sokolov', text: 'Adrian Vale used that signature. Before you arrived. Do not ask me how I know.' });
+    }
+
+    if (this.active === 'do-not-turn-around' && this.elapsed >= 12 && !this.outcome) {
+      this.outcome = 'refused';
+      cues.push(
+        { type: 'outcome', outcome: 'refused' },
+        { type: 'line', speaker: 'mercer', text: 'You kept facing the radio. Good. I need you to keep looking at me.' },
+      );
     }
 
     return cues;

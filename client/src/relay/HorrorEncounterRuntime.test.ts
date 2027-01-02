@@ -55,6 +55,14 @@ describe('HorrorEncounterRuntime', () => {
     expect(runtime.snapshot().active).toBeNull();
   });
 
+  it('expires an ignored do-not-turn-around choice without carrying it into another encounter', () => {
+    const runtime = new HorrorEncounterRuntime();
+    runtime.start(event('do-not-turn-around'), signals({ criticalDialogue: true, radioReceiving: true }));
+    const expired = runtime.update(12.1, signals({ criticalDialogue: true, radioReceiving: true }));
+    expect(expired).toContainEqual({ type: 'outcome', outcome: 'refused' });
+    expect(runtime.snapshot().outcome).toBe('refused');
+  });
+
   it('stops breathing-channel texture while transmitting and resumes on release', () => {
     const runtime = new HorrorEncounterRuntime();
     runtime.start(event('breathing-channel'), signals());
@@ -111,9 +119,9 @@ describe('HorrorEncounterRuntime', () => {
   it('stages breaker footsteps from a plausible interior position', () => {
     const runtime = new HorrorEncounterRuntime();
     const initial = runtime.start(event('breaker'), signals({ breakerOpen: true }));
-    expect(initial).toContainEqual({ type: 'sound', effect: 'footsteps-behind', position: { x: 2.75, y: 1.35, z: 3.7 }, occlusion: 0.35 });
+    expect(initial).toContainEqual({ type: 'sound', effect: 'footsteps-behind', occlusion: 0.35, key: 'breaker-step-1' });
     const followUp = runtime.update(2.5, signals({ breakerOpen: true }));
-    expect(followUp).toContainEqual({ type: 'sound', effect: 'footsteps-behind', position: { x: 1.9, y: 1.35, z: 3.2 }, occlusion: 0.5 });
+    expect(followUp).toContainEqual({ type: 'sound', effect: 'footsteps-behind', occlusion: 0.5, key: 'breaker-step-2' });
   });
 
   it('gives attentive players contradictory evidence in the wrong-number encounter', () => {

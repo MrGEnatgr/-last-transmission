@@ -151,6 +151,7 @@ export class InputManager {
     if (!this.enabled || isEditableTarget(event.target)) return;
     const action = actionForCode(event.code);
     if (!action) return;
+    if (event.code === 'Tab' && document.querySelector('[role="dialog"]')) return;
     event.preventDefault();
     if (event.repeat) return;
     this.held.add(action);

@@ -44,6 +44,7 @@ export async function* readSseEvents(
     signal?.throwIfAborted();
   } finally {
     signal?.removeEventListener('abort', abort);
+    try { await reader.cancel(); } catch { /* stream may already be closed */ }
     reader.releaseLock();
   }
 }

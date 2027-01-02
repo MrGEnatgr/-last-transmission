@@ -167,7 +167,7 @@ export class EncounterDirector {
   }
 
   inspectOperatorLog(): readonly OperatorLogEntry[] {
-    if (this.phase !== 'complete') return [];
+    if (this.phase !== 'restored' && this.phase !== 'complete') return [];
     if (!this.operatorLogInspected) {
       this.operatorLogInspected = true;
       this.consequences.add('other-operator');
@@ -228,6 +228,10 @@ export class EncounterDirector {
 
   recordConsequence(consequence: NarrativeConsequence): void {
     if (this.phase !== 'idle') this.consequences.add(consequence);
+  }
+
+  clearConsequences(): void {
+    this.consequences.clear();
   }
 
   update(dt: number, position: Point2, atWorkstation: boolean): void {
@@ -361,6 +365,18 @@ export class EncounterDirector {
           text: 'You answered Vale without looking back. Mercer is still on the radio. Something behind the chair now knows your routine.',
         };
       }
+      if (this.consequences.has('promise-kept') && this.consequences.has('returned')) {
+        return {
+          title: 'THE PROMISE HOLDS',
+          text: 'You answered Vale and kept your word to Mercer. He is still on Channel 02. The carrier learns the shape of your loyalty.',
+        };
+      }
+      if (this.consequences.has('promise-declined') || this.consequences.has('continued')) {
+        return {
+          title: 'THE EMPTY CHAIR',
+          text: 'You answered Vale after leaving the radio behind. Mercer is still on Channel 02. The carrier knows where you went.',
+        };
+      }
       return {
         title: 'THE STATION KEEPS LISTENING',
         text: 'You answered Vale. Mercer is still on the radio. The carrier never closes.',
@@ -377,6 +393,18 @@ export class EncounterDirector {
       return {
         title: 'SILENCE IN AN EMPTY ROOM',
         text: 'You cut Carrier 05 and looked behind the chair. Mercer returns. The room is empty, but the breathing does not stop.',
+      };
+    }
+    if (this.consequences.has('promise-kept') && this.consequences.has('returned')) {
+      return {
+        title: 'SILENCE KEPT',
+        text: 'You cut Carrier 05 and returned to Mercer as promised. Channel 02 falls quiet. The station finally lets you leave.',
+      };
+    }
+    if (this.consequences.has('promise-declined') || this.consequences.has('continued')) {
+      return {
+        title: 'SILENCE WITHOUT MERCER',
+        text: 'You cut Carrier 05, but Mercer is still waiting for an answer. The station is silent. The radio is not.',
       };
     }
     return {

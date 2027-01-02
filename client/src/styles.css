@@ -818,6 +818,8 @@ kbd { min-width: 20px; padding: 2px 4px; border: 1px solid #3b4632; border-radiu
 .relay-status small { color: #718165; font-size: 7px; }
 .relay-controls { position: absolute; left: 20px; bottom: 18px; color: #59684f; font-size: 7px; }
 .relay-directional-caption { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 7px 10px; border: 1px solid #59684f; background: rgba(6,9,5,.86); color: #b9c8aa; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; }
+.relay-subtitle-overlay { position: absolute; z-index: 5; left: 50%; bottom: 92px; transform: translateX(-50%); display: grid; gap: 5px; width: min(620px, 86vw); pointer-events: none; }
+.relay-subtitle-overlay .relay-subtitle { background: rgba(6,9,5,.86); }
 .relay-demo-guide { position: absolute; z-index: 6; right: 18px; top: 18px; display: grid; gap: 5px; width: min(360px, 42vw); padding: 12px 14px; border: 1px solid #6d5a3c; background: rgba(20,17,11,.92); color: #c9b98f; pointer-events: none; }
 .relay-demo-guide span { color: #917b52; font-size: 7px; letter-spacing: .12em; }
 .relay-demo-guide strong { font-family: var(--condensed); font-size: 16px; letter-spacing: .1em; }

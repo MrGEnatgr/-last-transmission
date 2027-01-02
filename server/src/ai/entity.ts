@@ -104,5 +104,16 @@ export function validateEntityResponse(
 ): EntityResponse | null {
   const parsed = EntityResponseSchema.safeParse(output);
   if (!parsed.success || parsed.data.stage !== context.stage) return null;
+  const dialogue = parsed.data.dialogue.toLowerCase();
+  if (context.stage === 'echo') {
+    const phrases = [...context.knowledge.operatorPhrases, context.latestPlayerTransmission]
+      .map((phrase) => phrase.trim().toLowerCase())
+      .filter((phrase) => phrase.length >= 4);
+    if (!phrases.some((phrase) => dialogue.includes(phrase.slice(0, Math.min(phrase.length, 64))))) return null;
+  }
+  if (context.stage === 'warning' && context.knowledge.confirmedEvents.length > 0) {
+    const events = context.knowledge.confirmedEvents.map((event) => event.text.trim().toLowerCase());
+    if (!events.some((event) => dialogue.includes(event.slice(0, Math.min(event.length, 64))))) return null;
+  }
   return parsed.data;
 }

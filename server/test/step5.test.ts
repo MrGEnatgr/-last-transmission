@@ -186,3 +186,19 @@ describe('Step5Provider', () => {
     await expect(pending).rejects.toMatchObject({ code: 'aborted' });
   });
 });
+
+  it('includes usage from invalid retry attempts', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(completionResponse('not json', 200, { prompt_tokens: 100, completion_tokens: 20 }))
+      .mockResolvedValueOnce(completionResponse(JSON.stringify(validResponse), 200, { prompt_tokens: 100, completion_tokens: 20 }));
+    const provider = new Step5Provider({ apiKey: 'test-key', fetchImpl, retryDelayMs: 0 });
+    const onUsage = vi.fn();
+
+    await provider.generate(context, { onUsage });
+
+    expect(onUsage).toHaveBeenCalledWith(expect.objectContaining({
+      inputTokens: 200,
+      outputTokens: 40,
+      attempts: 2,
+    }));
+  });

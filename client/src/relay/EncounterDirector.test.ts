@@ -180,12 +180,12 @@ describe('EncounterDirector', () => {
     [
       'answer-vale',
       'Carrier 05 answered. Keep the relay open.',
-      'You answer Vale. The carrier steadies; the station keeps listening.',
+      'You answered Vale after leaving the radio behind. Mercer is still on Channel 02. The carrier knows where you went.',
     ],
     [
       'cut-carrier',
       'Carrier 05 cut. Keep Mercer on Channel 02.',
-      'You cut Carrier 05. Mercer returns on Channel 02; the station falls silent.',
+      'You cut Carrier 05, but Mercer is still waiting for an answer. The station is silent. The radio is not.',
     ],
   ] as const)('commits the final %s outcome without allowing revision', (outcome, objective, line) => {
     const director = new EncounterDirector();
@@ -223,6 +223,7 @@ describe('EncounterDirector', () => {
   it('keeps default ending copy when no consequence was earned', () => {
     const director = new EncounterDirector();
     reachFifthSignal(director);
+    director.clearConsequences();
     director.chooseFinalOutcome('answer-vale');
 
     expect(director.snapshot.endingTitle).toBe('THE STATION KEEPS LISTENING');
@@ -266,6 +267,21 @@ describe('EncounterDirector', () => {
       'continued',
       'power-restored',
     ]));
+  });
+
+  it('uses promise and branch consequences in the epilogue', () => {
+    const kept = new EncounterDirector();
+    reachFifthSignal(kept);
+    kept.recordConsequence('promise-kept');
+    kept.recordConsequence('returned');
+    kept.chooseFinalOutcome('answer-vale');
+    expect(kept.snapshot.endingTitle).toBe('THE PROMISE HOLDS');
+
+    const abandoned = new EncounterDirector();
+    reachFifthSignal(abandoned);
+    abandoned.recordConsequence('promise-declined');
+    abandoned.chooseFinalOutcome('cut-carrier');
+    expect(abandoned.snapshot.endingTitle).toBe('SILENCE WITHOUT MERCER');
   });
 
   it('keeps both endings reachable after recording every consequence', () => {

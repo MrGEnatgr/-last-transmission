@@ -39,6 +39,16 @@ describe('StepFunTtsProvider', () => {
     });
   });
 
+  it('rejects empty and non-audio successful responses', async () => {
+    for (const response of [
+      new Response(new Uint8Array(), { status: 200, headers: { 'content-type': 'audio/mpeg' } }),
+      new Response('{"error":"failed"}', { status: 200, headers: { 'content-type': 'application/json' } }),
+    ]) {
+      const provider = new StepFunTtsProvider({ apiKey: 'test-key', fetchImpl: async () => response });
+      await expect(provider.synthesize({ text: 'Hello.', voice: 'Ethan' })).rejects.toMatchObject({ code: 'invalid_response' });
+    }
+  });
+
   it('streams Base64 SSE audio chunks in order', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => sseResponse([
       { type: 'speech.audio.delta', audio: Buffer.from('one').toString('base64') },

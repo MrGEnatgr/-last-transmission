@@ -182,3 +182,20 @@
 - Updated real-input encounter tests to wait for radio unlock and use doorway-appropriate alignment bands under software WebGL.
 
 Final verification on 2027-01-01: typecheck passed, 192 unit tests passed across 49 files, production build passed, dependency audit reported 0 vulnerabilities, and all 9 Chromium flows passed sequentially.
+
+## 2027-01-02 — M4 Psychological Horror, Adaptive AI and Immersion
+
+- Created `feature/m4-psychological-horror` from the verified V3 baseline `f6ba7a5` without merging to `main`.
+- Preserved the 34 production GLBs, supplied Tripo assets, first-person controls, radio/breaker/circuit interactions, six-act structure, Channel 05, four survivors, both original endings and text/browser fallbacks.
+- Added rolling performance instrumentation, renderer statistics, JSON benchmark export and a repeatable seven-view benchmark script.
+- Implemented a centralized deterministic `HorrorDirector` with normalized tension, seeded variation, eligibility, cooldowns, recovery, repetition limits, pause and snapshot support.
+- Added ten interruptible horror encounters, pausable visual/audio timers, listener-relative spatial cues and environmental event scheduling.
+- Expanded the Web Audio mixer to ten buses with independent volume, attenuation, occlusion, dialogue ducking and one-shot gating.
+- Hardened survivor memory visibility, server-authoritative actions, Channel 05 grounding, stale-stage handling and legacy endpoint rejection.
+- Added earned ending variations based on promises, return/continue choices, power restoration, entity contact, operator-log discovery, contradictory evidence and look/refuse decisions.
+- Persisted sensitivity, FOV, graphics, reduced-motion, head-bob, sway, flashing, subtitle, directional-caption and bus-volume settings.
+- Added the interactive 4–6 minute hackathon guide at `/?visual=relay&demo=1`.
+- Completed three independent read-only specialist reviews and fixed all identified Critical/Important findings.
+- Final verification: 346 unit/integration tests passed across 75 files; typecheck and production build passed; dependency audit reported 0 vulnerabilities; all 12 Chromium E2E cases passed across bounded serial groups.
+- Updated V3 gameplay captures at 1920×1080 and 1366×768.
+- Live Step 5/StepAudio, RTX 2070 performance and human fear/motion-comfort testing remain environment-dependent and are not claimed.

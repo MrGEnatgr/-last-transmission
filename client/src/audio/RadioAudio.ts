@@ -138,6 +138,7 @@ export class RadioAudio {
   }
 
   playAudioBuffer(audio: ArrayBuffer, survivorId: SurvivorId, callbacks: SynthesisCallbacks = {}): void {
+    this.cancelSpeech();
     const context = this.ensureContext();
     if (!context) {
       callbacks.onError?.('Web Audio is unavailable.');
@@ -185,17 +186,16 @@ export class RadioAudio {
     const context = this.context;
     if (!context) return;
     const listener = context.listener;
-    const now = context.currentTime;
     if (listener.positionX) {
-      listener.positionX.setValueAtTime(x, now);
-      listener.positionY.setValueAtTime(y, now);
-      listener.positionZ.setValueAtTime(z, now);
-      listener.forwardX.setValueAtTime(forwardX, now);
-      listener.forwardY.setValueAtTime(0, now);
-      listener.forwardZ.setValueAtTime(forwardZ, now);
-      listener.upX.setValueAtTime(0, now);
-      listener.upY.setValueAtTime(1, now);
-      listener.upZ.setValueAtTime(0, now);
+      listener.positionX.value = x;
+      listener.positionY.value = y;
+      listener.positionZ.value = z;
+      listener.forwardX.value = forwardX;
+      listener.forwardY.value = 0;
+      listener.forwardZ.value = forwardZ;
+      listener.upX.value = 0;
+      listener.upY.value = 1;
+      listener.upZ.value = 0;
     } else {
       listener.setPosition(x, y, z);
       listener.setOrientation(forwardX, 0, forwardZ, 0, 1, 0);
@@ -206,11 +206,10 @@ export class RadioAudio {
     this.radioPosition = { x, y, z };
     const context = this.context;
     if (!context || !this.radioPanner) return;
-    const now = context.currentTime;
     if (this.radioPanner.positionX) {
-      this.radioPanner.positionX.setValueAtTime(x, now);
-      this.radioPanner.positionY.setValueAtTime(y, now);
-      this.radioPanner.positionZ.setValueAtTime(z, now);
+      this.radioPanner.positionX.value = x;
+      this.radioPanner.positionY.value = y;
+      this.radioPanner.positionZ.value = z;
     } else {
       this.radioPanner.setPosition(x, y, z);
     }
@@ -321,6 +320,10 @@ export class RadioAudio {
 
   playBreathingChannel(options: SpatialOneShotOptions = {}): boolean {
     return this.playSpatialOneShot('breathing-channel', this.radioPosition, options);
+  }
+
+  stopOneShot(effect: ProceduralEffect): void {
+    this.procedural?.stop(effect);
   }
 
   playWindPressure(position?: Vec3, options: SpatialOneShotOptions = {}): boolean {

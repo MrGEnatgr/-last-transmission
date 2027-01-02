@@ -26,6 +26,8 @@ export function useGameSession() {
   const [error, setError] = useState<string | null>(null);
   const [lastActionResult, setLastActionResult] = useState<ActionResult | null>(null);
   const [audioDiagnostics, setAudioDiagnostics] = useState<AudioDiagnostics | null>(null);
+  const [responseFallback, setResponseFallback] = useState(false);
+  const [playbackSource, setPlaybackSource] = useState<'stepaudio' | 'browser' | 'pending'>('pending');
   const audio = useRef<RadioAudio | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const audioDiagnosticsRef = useRef<AudioDiagnostics | null>(null);
@@ -35,6 +37,7 @@ export function useGameSession() {
   const speechSuspendedRef = useRef(false);
   const pendingSpeechRef = useRef<PendingSpeech | null>(null);
   const pollAbortRef = useRef<AbortController | null>(null);
+  const stateRevisionRef = useRef(0);
 
   const getAudio = useCallback(() => {
     if (!audio.current) audio.current = new RadioAudio();
@@ -67,6 +70,7 @@ export function useGameSession() {
     operation?: SpeechOperation,
   ) => {
     const radio = getAudio();
+    if (operation && !operations.current.isCurrent(operation.generation)) return;
     if (speechSuspendedRef.current) {
       pendingSpeechRef.current = { text, survivorId, options, operation };
       setReceiving(false);
@@ -89,6 +93,7 @@ export function useGameSession() {
     const fallback = (report = false) => {
       if (!isCurrent() || fallbackStarted) return;
       fallbackStarted = true;
+      setPlaybackSource('browser');
       if (report && sessionIdRef.current) {
         void reportAudioFallback(sessionIdRef.current, 'tts').catch(() => undefined);
       }
@@ -109,6 +114,7 @@ export function useGameSession() {
       }, signal)
         .then((result) => {
           if (!isCurrent()) return;
+          setPlaybackSource('stepaudio');
           radio.playAudioBuffer(result.audio, survivorId, {
             onEnd: finish,
             onError: () => fallback(true),
@@ -125,6 +131,7 @@ export function useGameSession() {
     speechSuspendedRef.current = false;
     const pending = pendingSpeechRef.current;
     pendingSpeechRef.current = null;
+    if (pending?.operation && !operations.current.isCurrent(pending.operation.generation)) return;
     if (pending) speak(pending.text, pending.survivorId, pending.options, pending.operation);
   }, [speak]);
 
@@ -165,6 +172,7 @@ export function useGameSession() {
       audioDiagnosticsRef.current = diagnostics;
       setAudioDiagnostics(diagnostics);
       sessionIdRef.current = nextState.sessionId;
+      stateRevisionRef.current += 1;
       setState(nextState);
       setLastActionResult(null);
       setPoweredOn(true);
@@ -179,8 +187,9 @@ export function useGameSession() {
     }
   }, [busy, getAudio, playOpening, poweredOn]);
 
-  const send = useCallback(async (transcript: string, channelOverride?: ChannelId) => {
-    if (!state || !transcript.trim() || busy) return;
+  const send = useCallback(async (transcript: string, channelOverride?: ChannelId): Promise<{ applied: boolean; channelId: ChannelId }> => {
+    const fallbackResult = { applied: false, channelId: channelOverride ?? selectedChannel };
+    if (!state || !transcript.trim() || busy) return fallbackResult;
     const channelId = channelOverride ?? selectedChannel;
     const operation = operations.current.begin();
     const isCurrent = () => operations.current.isCurrent(operation.generation) && !operation.signal.aborted;
@@ -190,17 +199,21 @@ export function useGameSession() {
       getAudio().playRelayClick();
       if (channelId === '05') {
         const result = await transmitEntity(state.sessionId, { transcript }, operation.signal);
-        if (!isCurrent() || sessionIdRef.current !== state.sessionId) return;
+        if (!isCurrent() || sessionIdRef.current !== state.sessionId) return { applied: false, channelId };
+        stateRevisionRef.current += 1;
+        setResponseFallback(result.fallback);
         setState(result.state);
         setLastActionResult(null);
         speak(result.response.dialogue, 'vale', {}, operation);
-        return;
+        return { applied: true, channelId };
       }
       const result = await transmit(state.sessionId, {
         channelId,
         transcript,
       }, operation.signal);
-      if (!isCurrent() || sessionIdRef.current !== state.sessionId) return;
+      if (!isCurrent() || sessionIdRef.current !== state.sessionId) return { applied: false, channelId };
+      stateRevisionRef.current += 1;
+      setResponseFallback(false);
       sessionIdRef.current = result.state.sessionId;
       setState(result.state);
       setLastActionResult(result.actionResult);
@@ -210,8 +223,9 @@ export function useGameSession() {
         )?.id;
         if (survivorId) speak(result.response.dialogue, survivorId, {}, operation);
       }
+      return { applied: true, channelId };
     } catch (cause) {
-      if (!isCurrent()) return;
+      if (!isCurrent()) return fallbackResult;
       setError(cause instanceof Error ? cause.message : 'Transmission failed.');
       throw cause;
     } finally {
@@ -228,6 +242,7 @@ export function useGameSession() {
     try {
       const nextState = await restartSession(state.sessionId);
       sessionIdRef.current = nextState.sessionId;
+      stateRevisionRef.current += 1;
       setState(nextState);
       setLastActionResult(null);
       setSelectedChannel('02');
@@ -253,6 +268,7 @@ export function useGameSession() {
     if (!sessionId) return false;
     const nextState = await applyRelayEvent(sessionId, { type: 'power_restored' }, signal);
     if (sessionIdRef.current !== sessionId) return false;
+    stateRevisionRef.current += 1;
     setState(nextState);
     return true;
   }, []);
@@ -262,11 +278,12 @@ export function useGameSession() {
     if (!sessionId || state.ending) return;
     const controller = new AbortController();
     pollAbortRef.current = controller;
+    const revisionAtStart = stateRevisionRef.current;
 
     const interval = window.setInterval(() => {
       void getSession(sessionId, controller.signal)
         .then((nextState) => {
-          if (sessionIdRef.current === sessionId) {
+          if (sessionIdRef.current === sessionId && revisionAtStart === stateRevisionRef.current) {
             setState((current) => current && nextState.elapsedSeconds >= current.elapsedSeconds ? nextState : current);
           }
         })
@@ -304,6 +321,8 @@ export function useGameSession() {
     busy,
     error,
     audioDiagnostics,
+    responseFallback,
+    playbackSource,
     lastActionResult,
     latestTransmission: latestTransmission as PublicTransmission | null,
     powerOn,

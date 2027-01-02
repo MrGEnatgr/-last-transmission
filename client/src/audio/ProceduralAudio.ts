@@ -184,6 +184,12 @@ export class ProceduralAudio {
     }
   }
 
+  stop(effect: ProceduralEffect): void {
+    for (const shot of [...this.activeShots]) {
+      if (shot.key === effect || shot.key.startsWith(`${effect}:`)) this.disposeShot(shot);
+    }
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -291,12 +297,8 @@ export class ProceduralAudio {
         this.noise(output, shot, start, duration, 0.8, 'bandpass', 680, 0.5, Math.min(0.22, duration * 0.35));
         break;
       case 'knock':
-        for (let index = 0; index < 3; index += 1) {
-          const at = start + index * duration * 0.3;
-          const level = index === 1 ? 0.78 : 0.92;
-          this.noise(output, shot, at, Math.min(0.16, duration * 0.2), level, 'lowpass', 240, 0.8, 0.002);
-          this.tone(output, shot, at, Math.min(0.2, duration * 0.24), level * 0.7, 'sine', 105, 42);
-        }
+        this.noise(output, shot, start, Math.min(0.16, duration * 0.55), 0.92, 'lowpass', 240, 0.8, 0.002);
+        this.tone(output, shot, start, Math.min(0.2, duration * 0.65), 0.64, 'sine', 105, 42);
         break;
       case 'footsteps-behind':
         for (let index = 0; index < 2; index += 1) {

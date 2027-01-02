@@ -340,10 +340,10 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
     update(dt, elapsed, state) {
       if (state.power === 'restored' && restoredAt < 0) restoredAt = elapsed;
       const lightingElapsed = restoredAt < 0 ? elapsed : elapsed - restoredAt;
-      environmentalSample = environmentalDynamics.sample(state.power, elapsed, reducedMotion, flashingReduction);
+      environmentalSample = environmentalDynamics.sample(state.power, lightingElapsed, reducedMotion, flashingReduction);
       fixture.setMode(state.power, lightingElapsed, environmentalSample);
       const powered = state.power === 'normal' || state.power === 'restored';
-      ceilingFeed.visible = powered; warm.visible = powered; lamp.power(powered, powered); lamp.light.intensity = 3.6 * (1 - environmentalSample.lampInstability * 0.35); crt.power(powered); crtGlow.intensity = powered ? 1.4 - environmentalSample.interference * 0.35 : 0.25;
+      ceilingFeed.visible = powered; warm.visible = powered; lamp.power(powered, powered); lamp.light.intensity = 3.6 * (1 - environmentalSample.lampInstability * 0.35); crt.power(powered || radioException); crtGlow.intensity = radioException ? 0.35 : powered ? 1.4 - environmentalSample.interference * 0.35 : 0.25;
       hemi.intensity = state.power === 'emergency' ? 0.3 : powered ? 0.48 : 0.16;
       bulkhead.set(state.power === 'emergency' ? 1 : powered ? 0.18 : 0.55);
       emergencyFill.intensity = state.power === 'emergency' ? 1.5 : state.power === 'blackout' ? 0.45 : 0;
@@ -357,7 +357,10 @@ export async function buildV3Scene(renderer: THREE.WebGLRenderer, camera: THREE.
       presenceMaterial.opacity = windowPresenceAmount;
       windowPresence.position.x = 1.35 + Math.sin(elapsed * 0.19) * 0.18;
       windowPresence.visible = windowPresenceAmount > 0.01;
-      if (chair) chair.rotation.y += ((seated ? 0.18 : 0.32) + chairShiftTarget - chair.rotation.y) * Math.min(1, dt * 3.2);
+      if (chair) {
+        chair.rotation.y += ((seated ? 0.18 : 0.32) + chairShiftTarget - chair.rotation.y) * Math.min(1, dt * 3.2);
+        chair.updateMatrix();
+      }
       coverAmount += ((breakerOpen ? 1 : 0) - coverAmount) * Math.min(1, dt * 4.5); breaker.open(coverAmount);
       doorAmount += ((shutterOpen ? 1 : 0) - doorAmount) * Math.min(1, dt * 1.4); door.seek(doorAmount);
       displayAccumulator += dt;

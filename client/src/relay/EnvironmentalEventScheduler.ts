@@ -37,12 +37,14 @@ const CANDIDATES: Candidate[] = [
 
 export class EnvironmentalEventScheduler {
   private randomState: number;
+  private readonly seed: number;
   private elapsed = 0;
   private lastFired: Partial<Record<EnvironmentalEffect, number>> = {};
   private fired: Partial<Record<EnvironmentalEffect, number>> = {};
 
   constructor(options: { seed?: number } = {}) {
-    this.randomState = (options.seed ?? 451) >>> 0;
+    this.seed = (options.seed ?? 451) >>> 0;
+    this.randomState = this.seed;
   }
 
   update(dt: number, power: RelayPowerState, sample: EnvironmentalSample, paused: boolean): EnvironmentalEvent[] {
@@ -68,6 +70,7 @@ export class EnvironmentalEventScheduler {
   }
 
   reset(): void {
+    this.randomState = this.seed;
     this.elapsed = 0;
     this.lastFired = {};
     this.fired = {};

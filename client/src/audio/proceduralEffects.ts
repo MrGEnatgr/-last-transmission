@@ -46,7 +46,7 @@ export const EFFECT_RECIPES: Record<ProceduralEffect, EffectRecipe> = {
   electrical: { bus: 'electrical', duration: 0.8, gain: 0.035 },
   'horror-pulse': { bus: 'horror', duration: 1.6, gain: 0.14 },
   breath: { bus: 'survivor', duration: 0.75, gain: 0.035 },
-  knock: { bus: 'horror', duration: 1.15, gain: 0.16 },
+  knock: { bus: 'horror', duration: 0.28, gain: 0.16 },
   'footsteps-behind': { bus: 'movement', duration: 1.15, gain: 0.12 },
   'metal-contraction': { bus: 'environment', duration: 1.8, gain: 0.07 },
   'ballast-ignition': { bus: 'electrical', duration: 1.4, gain: 0.09 },

@@ -82,9 +82,14 @@ abstract class StepFunAudioBase {
   }
 
   protected async audioResult(response: Response, format: AudioFormat, model: string): Promise<AudioResult> {
+    const audio = Buffer.from(await response.arrayBuffer());
+    const contentType = response.headers.get('content-type')?.split(';')[0] ?? CONTENT_TYPES[format];
+    if (audio.length === 0 || !contentType.startsWith('audio/')) {
+      throw new AudioProviderError('StepFun audio returned an empty or non-audio response.', { code: 'invalid_response' });
+    }
     return {
-      audio: Buffer.from(await response.arrayBuffer()),
-      contentType: response.headers.get('content-type')?.split(';')[0] ?? CONTENT_TYPES[format],
+      audio,
+      contentType,
       provider: 'STEPFUN AUDIO',
       model,
     };

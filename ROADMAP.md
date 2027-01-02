@@ -61,12 +61,21 @@ Live Step 5 calling and physical-microphone latency remain environment-dependent
 - [ ] Human blind playtest and fear/motion-comfort assessment
 - [ ] Production GLB/glTF art replacement
 
-## M4 — Presentation
+## M4 — Psychological Horror, Adaptive AI and Immersion
 
-- Physical workstation polish
-- Expanded procedural sound design
-- Character voice improvements
-- Performance and accessibility passes
+- [x] Repository audit and V3 baseline verification
+- [x] Performance instrumentation and essential rendering fixes
+- [x] Deterministic centralized HorrorDirector
+- [x] Spatial audio buses and responsive environment
+- [x] Ten signature horror encounters
+- [x] Deeper survivor AI and Channel 05 behavior
+- [x] Earned narrative consequences and ending variations
+- [x] First-person polish and persisted accessibility settings
+- [x] Interactive 4–6 minute hackathon demo
+- [x] Independent review, browser verification and delivery documentation
+- [ ] Live Step 5/StepAudio verification with funded credentials
+- [ ] RTX 2070 60 FPS and GPU-memory validation
+- [ ] Human blind playtest and fear/motion-comfort assessment
 
 ## M5 — Hackathon delivery
 

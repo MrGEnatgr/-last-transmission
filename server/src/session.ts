@@ -161,6 +161,9 @@ export class SessionStore {
     const record = this.sessions.get(sessionId);
     if (!record) throw new SessionError('Session not found.');
     signal?.throwIfAborted();
+    if (input.channelId === '05') {
+      throw new SessionError('Channel 05 requires the entity transmission endpoint.', 409);
+    }
     if (input.requestId) {
       const cached = record.requests.get(input.requestId);
       if (cached) {
@@ -328,6 +331,12 @@ export class SessionStore {
     }
     this.advance(record);
     if (record.state.ending) throw new SessionError('Incident completed while the entity transmission was in flight.', 409);
+    const freshContext = buildEntityContext(record.state, input.transcript);
+    if (freshContext.stage !== context.stage) {
+      response = createDeterministicEntityResponse(freshContext);
+      fallback = true;
+      record.state.usage.fallbacks += 1;
+    }
     record.state = applyEntityExchange(record.state, input.transcript, response);
     record.lastAdvancedAt = Date.now();
 

@@ -124,4 +124,17 @@ describe('M4 Channel 05 entity context', () => {
       stage: 'contact',
     });
   });
+
+  it('rejects schema-valid dialogue that invents ungrounded events', () => {
+    const state = entityState();
+    state.log.push(transmission(5, '05', 'survivor', 'Good. You are finally here.', 'vale'));
+    state.transmissionSequence = 5;
+    const echo = buildEntityContext(state, 'Did you hear me?');
+    expect(validateEntityResponse(echo, {
+      dialogue: 'I restored the generator and opened the lab.',
+      emotion: 'calm',
+      intent: 'echo',
+      stage: 'echo',
+    })).toBeNull();
+  });
 });

@@ -112,7 +112,7 @@ describe('useGameSession speech cancellation', () => {
     });
     expect(session?.receiving).toBe(true);
 
-    let sendPromise: Promise<void> | null = null;
+    let sendPromise: ReturnType<typeof session.send> | null = null;
     await act(async () => {
       sendPromise = session?.send('I will stay on the radio.') ?? null;
       await Promise.resolve();
@@ -165,7 +165,7 @@ describe('useGameSession speech cancellation', () => {
     });
     expect(mocks.radio.speak).toHaveBeenCalledTimes(1);
 
-    let sendPromise: Promise<void> | null = null;
+    let sendPromise: ReturnType<typeof session.send> | null = null;
     await act(async () => {
       sendPromise = session.send('I will stay on the radio.');
       await Promise.resolve();

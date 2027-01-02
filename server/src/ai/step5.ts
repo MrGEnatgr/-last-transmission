@@ -74,13 +74,17 @@ export class AiProviderError extends Error {
   readonly status: number | null;
   readonly retryable: boolean;
   readonly code: 'http' | 'invalid_response' | 'timeout' | 'network' | 'aborted';
+  readonly inputTokens: number;
+  readonly outputTokens: number;
 
-  constructor(message: string, options: { status?: number | null; retryable?: boolean; code?: AiProviderError['code'] } = {}) {
+  constructor(message: string, options: { status?: number | null; retryable?: boolean; code?: AiProviderError['code']; inputTokens?: number; outputTokens?: number } = {}) {
     super(message);
     this.name = 'AiProviderError';
     this.status = options.status ?? null;
     this.retryable = options.retryable ?? false;
     this.code = options.code ?? 'network';
+    this.inputTokens = options.inputTokens ?? 0;
+    this.outputTokens = options.outputTokens ?? 0;
   }
 }
 
@@ -138,26 +142,39 @@ export class Step5Provider implements AiProvider {
   ): Promise<T> {
     const startedAt = performance.now();
     let attempts = 0;
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    const reportUsage = () => {
+      options.onUsage?.({
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+        estimatedCostCny: this.estimateCost(totalInputTokens, totalOutputTokens),
+        latencyMs: Math.round(performance.now() - startedAt),
+        attempts,
+        costConfigured: this.costConfigured,
+      });
+    };
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       attempts = attempt;
       try {
         const result = await request(options.signal);
-        const latencyMs = Math.round(performance.now() - startedAt);
-        options.onUsage?.({
-          inputTokens: result.inputTokens,
-          outputTokens: result.outputTokens,
-          estimatedCostCny: this.estimateCost(result.inputTokens, result.outputTokens),
-          latencyMs,
-          attempts,
-          costConfigured: this.costConfigured,
-        });
+        totalInputTokens += result.inputTokens;
+        totalOutputTokens += result.outputTokens;
+        reportUsage();
         return result.response;
       } catch (error) {
+        if (error instanceof AiProviderError) {
+          totalInputTokens += error.inputTokens;
+          totalOutputTokens += error.outputTokens;
+        }
         const providerError = error instanceof AiProviderError
           ? error
           : new AiProviderError('Step 5 network request failed.', { code: 'network' });
         const canRetry = providerError.retryable && attempt < this.maxAttempts;
-        if (!canRetry) throw providerError;
+        if (!canRetry) {
+          reportUsage();
+          throw providerError;
+        }
         if (options.signal?.aborted) throw options.signal.reason ?? new DOMException('The operation was aborted.', 'AbortError');
         await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs * attempt));
       }
@@ -259,9 +276,13 @@ export class Step5Provider implements AiProvider {
       };
       const choice = payload.choices?.[0];
       if (choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string') {
+        const inputTokens = payload.usage?.prompt_tokens;
+        const outputTokens = payload.usage?.completion_tokens;
         throw new AiProviderError('Step 5 returned an incomplete response.', {
           retryable: true,
           code: 'invalid_response',
+          inputTokens: Number.isInteger(inputTokens) && Number(inputTokens) >= 0 ? Number(inputTokens) : 0,
+          outputTokens: Number.isInteger(outputTokens) && Number(outputTokens) >= 0 ? Number(outputTokens) : 0,
         });
       }
 
@@ -269,9 +290,13 @@ export class Step5Provider implements AiProvider {
       try {
         parsed = JSON.parse(choice.message.content);
       } catch {
+        const inputTokens = payload.usage?.prompt_tokens;
+        const outputTokens = payload.usage?.completion_tokens;
         throw new AiProviderError('Step 5 returned invalid JSON.', {
           retryable: true,
           code: 'invalid_response',
+          inputTokens: Number.isInteger(inputTokens) && Number(inputTokens) >= 0 ? Number(inputTokens) : 0,
+          outputTokens: Number.isInteger(outputTokens) && Number(outputTokens) >= 0 ? Number(outputTokens) : 0,
         });
       }
 

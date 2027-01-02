@@ -31,6 +31,12 @@ function cooperationLabel(survivor: SurvivorState): PublicSurvivorState['coopera
 
 export function toPublicGameState(state: GameState): PublicGameState {
   const { replay: _replay, ...publicState } = state;
+  const publicEvents = state.events
+    .filter((event) => event.characters.length === 0 || event.type === 'encounter')
+    .map((event) => ({ ...event, characters: [] }));
+  const publicReport = state.report
+    ? { ...state.report, timeline: state.report.timeline.filter((entry) => entry.characters.length === 0) }
+    : null;
   const survivors = Object.fromEntries(
     Object.entries(state.survivors).map(([id, survivor]) => {
       const publicSurvivor: PublicSurvivorState = {
@@ -58,6 +64,8 @@ export function toPublicGameState(state: GameState): PublicGameState {
 
   return {
     ...publicState,
+    events: publicEvents,
+    report: publicReport,
     rooms: Object.fromEntries(Object.entries(state.rooms).map(([id, room]) => [id, { ...room }])) as PublicGameState['rooms'],
     doors: Object.fromEntries(Object.entries(state.doors).map(([id, door]) => [id, { ...door }])),
     flags: { ...state.flags },

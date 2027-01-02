@@ -11,7 +11,10 @@ interface RelayRadioPanelProps {
   receiving: boolean;
   busy: boolean;
   error: string | null;
+  responseFallback?: boolean;
+  playbackSource?: 'stepaudio' | 'browser' | 'pending';
   localLine: PublicTransmission | null;
+  horrorLines?: PublicTransmission[];
   subtitles: boolean;
   promiseChoice: boolean;
   promisePending: boolean;
@@ -40,6 +43,7 @@ function speakerLabel(entry: PublicTransmission): string {
 export function RelayRadioPanel(props: RelayRadioPanelProps) {
   const [text, setText] = useState('');
   const recent = props.state?.log.filter((entry) => entry.speaker !== 'system').slice(-2) ?? [];
+  const horrorLines = props.horrorLines ?? [];
   const selectedSurvivor = props.state
     ? Object.values(props.state.survivors).find((survivor) => survivor.channelId === props.selectedChannel)
     : null;
@@ -54,7 +58,10 @@ export function RelayRadioPanel(props: RelayRadioPanelProps) {
           <span>RELAY 04 // VESPER LINK</span>
           <strong>CH {props.selectedChannel} {selectedSurvivor?.name.toUpperCase() ?? 'UNKNOWN'}</strong>
         </div>
-        <small>{FREQUENCIES[props.selectedChannel]} MHz // {props.state?.provider.label ?? 'CONNECTING'}</small>
+        <small>
+          {FREQUENCIES[props.selectedChannel]} MHz // {props.responseFallback ? 'STEP 5 FALLBACK — DETERMINISTIC' : props.state?.provider.label ?? 'CONNECTING'}
+          {props.playbackSource === 'browser' ? ' // BROWSER SPEECH FALLBACK' : props.playbackSource === 'stepaudio' ? ' // STEPAUDIO LIVE' : ''}
+        </small>
       </div>
 
       <div className="relay-channel-bank" aria-label="Radio channels">
@@ -85,6 +92,12 @@ export function RelayRadioPanel(props: RelayRadioPanelProps) {
             </div>
           )}
           {recent.map((entry) => (
+            <div key={entry.id} className={`relay-subtitle ${entry.speaker}`}>
+              <span>{speakerLabel(entry)}</span>
+              <p>{entry.text}</p>
+            </div>
+          ))}
+          {horrorLines.map((entry) => (
             <div key={entry.id} className={`relay-subtitle ${entry.speaker}`}>
               <span>{speakerLabel(entry)}</span>
               <p>{entry.text}</p>

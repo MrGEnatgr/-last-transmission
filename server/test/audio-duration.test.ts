@@ -29,4 +29,14 @@ describe('readWavDurationMs', () => {
     expect(readWavDurationMs(Buffer.from('not a wav'))).toBeNull();
     expect(readWavDurationMs(Buffer.alloc(10))).toBeNull();
   });
+
+  it('rejects spoofed byte rate and truncated data chunks', () => {
+    const spoofed = wav(16000, 32000);
+    spoofed.writeUInt32LE(0xffffffff, 28);
+    expect(readWavDurationMs(spoofed)).toBeNull();
+
+    const truncated = wav(16000, 32000);
+    truncated.writeUInt32LE(64000, 40);
+    expect(readWavDurationMs(truncated)).toBeNull();
+  });
 });

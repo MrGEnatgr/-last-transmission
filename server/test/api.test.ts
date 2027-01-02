@@ -100,7 +100,7 @@ describe('DEAD AIR API', () => {
     expect(payload.state.log.some((entry: { text: string }) => entry.text === 'Go to the generator.')).toBe(true);
   });
 
-  it('locks channel five until the teaser appears, then answers', async () => {
+  it('rejects legacy channel five transmissions and directs callers to the entity endpoint', async () => {
     const created = await post('/api/session');
     const { state } = await created.json();
 
@@ -109,6 +109,7 @@ describe('DEAD AIR API', () => {
       transcript: 'Who is this?',
     });
     expect(early.status).toBe(409);
+    expect((await early.json()).error.message).toContain('entity transmission endpoint');
 
     await post(`/api/session/${state.sessionId}/transmit`, {
       channelId: '02',
@@ -118,10 +119,8 @@ describe('DEAD AIR API', () => {
       channelId: '05',
       transcript: 'Who is this?',
     });
-    const payload = await answered.json();
-
-    expect(answered.status).toBe(200);
-    expect(payload.response.dialogue).toBe("Good. You're finally here.");
+    expect(answered.status).toBe(409);
+    expect((await answered.json()).error.message).toContain('entity transmission endpoint');
   });
 
   it('keeps relay-encounter channel five locked until the local breaker event', async () => {

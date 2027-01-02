@@ -51,6 +51,7 @@ export interface HorrorEncounterEvent {
 
 export interface HorrorDirectorSnapshot {
   seed: number;
+  randomState: number;
   tension: number;
   elapsed: number;
   timeSinceEncounter: number;
@@ -154,6 +155,7 @@ export class HorrorDirector {
   snapshot(): HorrorDirectorSnapshot {
     return {
       seed: this.seed,
+      randomState: this.randomState,
       tension: this.tension,
       elapsed: this.elapsed,
       timeSinceEncounter: this.timeSinceEncounter,
@@ -224,6 +226,10 @@ export class HorrorDirector {
     return [event];
   }
 
+  ensureTension(minimum: number): void {
+    this.tension = clamp(this.tension, minimum, 100);
+  }
+
   interrupt(id: HorrorEncounterId): boolean {
     if (this.activeEncounter !== id) return false;
     this.activeEncounter = null;
@@ -235,7 +241,7 @@ export class HorrorDirector {
 
   restore(snapshot: HorrorDirectorSnapshot): void {
     this.seed = snapshot.seed;
-    this.randomState = snapshot.seed >>> 0;
+    this.randomState = snapshot.randomState >>> 0;
     this.tension = clamp(snapshot.tension, 0, 100);
     this.elapsed = Math.max(0, snapshot.elapsed);
     this.timeSinceEncounter = Math.max(0, snapshot.timeSinceEncounter);

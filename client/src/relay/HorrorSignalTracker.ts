@@ -74,7 +74,7 @@ export class HorrorSignalTracker {
   markInspected(id: string): void {
     if (this.lastInspected === id) this.repeatedChecks = Math.min(6, this.repeatedChecks + 1);
     this.lastInspected = id;
-    if (this.inspected.size < 8) this.inspected.add(id);
+    if (id === 'logbook' || this.inspected.size < 8) this.inspected.add(id);
   }
 
   snapshot(input: HorrorSignalInput): HorrorSignals {

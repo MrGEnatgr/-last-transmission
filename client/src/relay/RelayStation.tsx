@@ -27,6 +27,7 @@ import type { HorrorCue } from './HorrorEncounterRuntime.js';
 import { EnvironmentalEventScheduler } from './EnvironmentalEventScheduler.js';
 import { DemoDirector } from './DemoDirector.js';
 import type { DemoSnapshot } from './DemoDirector.js';
+import { PausableTimers } from './PausableTimers.js';
 import { loadRelaySettings, saveRelaySettings } from './RelaySettings.js';
 import { directionalCaption as describeDirection } from './DirectionalCaption.js';
 import { DEFAULT_BUS_VOLUMES } from '../audio/mixer.js';
@@ -137,6 +138,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
   const [assetError, setAssetError] = useState<string | null>(null);
   const [breakerOpen, setBreakerOpen] = useState(false);
   const [logbookOpen, setLogbookOpen] = useState(false);
+  const [decisionDeferred, setDecisionDeferred] = useState(false);
   const [operatorLog, setOperatorLog] = useState<readonly { id: string; text: string }[]>([]);
   const [workstation, setWorkstation] = useState(false);
   const [encounter, setEncounter] = useState<EncounterSnapshot>(directorRef.current.snapshot);
@@ -146,6 +148,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
   const [horrorOutcome, setHorrorOutcome] = useState<'looked' | 'refused' | null>(null);
   const [demoSnapshot, setDemoSnapshot] = useState<DemoSnapshot | null>(null);
   const [localLine, setLocalLine] = useState<PublicTransmission | null>(null);
+  const [horrorLines, setHorrorLines] = useState<PublicTransmission[]>([]);
   const [localReceiving, setLocalReceiving] = useState(false);
   const [relayError, setRelayError] = useState<string | null>(null);
   const [relaySync, setRelaySync] = useState<'idle' | 'pending' | 'confirmed' | 'failed'>('idle');
@@ -225,7 +228,8 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
   } | null>(null);
 
   const submitTransmission = useCallback(async (text: string) => {
-    await session.send(text);
+    const result = await session.send(text);
+    if (!result?.applied) return;
     horrorSignalTrackerRef.current.markTransmission();
     if (sessionRef.current.selectedChannel === '05') {
       directorRef.current.recordConsequence('entity-contact');
@@ -245,6 +249,8 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
   });
   const controllerResetRef = useRef<() => void>(() => undefined);
   controllerResetRef.current = controller.reset;
+  const pttPhaseRef = useRef(controller.phase);
+  pttPhaseRef.current = controller.phase;
 
   const syncRelayPower = useCallback(async () => {
     if (relaySyncInFlightRef.current) return false;
@@ -295,7 +301,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     } catch {
-      mount.innerHTML = '<p class="relay-error">WebGL2 is unavailable. The existing workstation remains playable.</p>';
+      if (!cancelled) setAssetError('WebGL2 is unavailable. Use the workstation fallback.');
       return;
     }
     const gl = renderer.getContext();
@@ -335,7 +341,10 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
     const interaction = new InteractionSystem(camera, blockout.interactives, blockout.occluders);
 
     const controller = new PlayerController({ x: RELAY_LAYOUT.points.radio.x, z: RELAY_LAYOUT.points.radio.z });
+    controller.reducedMotion = initialSettings.reducedMotion;
     controllerRef.current = controller;
+    blockout.setReducedMotion(initialSettings.reducedMotion);
+    blockout.setFlashingReduction(initialSettings.flashingReduction);
     let world: CollisionWorld = createCollisionWorld(RELAY_LAYOUT, false);
     let shutterCollisionOpen = false;
     let airlockUnlocked = false;
@@ -348,6 +357,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
       input.releasePointerLock();
       controllerResetRef.current();
       sessionRef.current.suspendSpeech();
+      void sessionRef.current.getRadioAudio().pause();
       localReceivingRef.current = false;
       setLocalReceiving(false);
       setPaused(true);
@@ -374,7 +384,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
     let encounterAccumulator = 0;
     let horrorAccumulator = 0;
     let demoAccumulator = 0;
-    const horrorVisualTimers: number[] = [];
+    const horrorTimers = new PausableTimers();
     let previousPlayerState = playerMachineRef.current.state;
     const audioRaycaster = new THREE.Raycaster();
     const radioEmitter = new THREE.Vector3(0.62, 1.2, 0.57);
@@ -468,34 +478,40 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           if (cue.position && directionalCaptionsRef.current) {
             const direction = describeDirection(controller.position, cue.position, controller.yaw);
             setDirectionalCaption(`${cue.effect.replaceAll('-', ' ').toUpperCase()} // ${direction}`);
-            const timer = window.setTimeout(() => setDirectionalCaption(null), 2500);
-            horrorVisualTimers.push(timer);
+            horrorTimers.schedule('directional-caption', 2.5, () => setDirectionalCaption(null));
           }
-          if (cue.effect === 'knock' && cue.position) radio.playKnock(cue.position, options);
-          else if (cue.effect === 'chair' && cue.position) radio.playChair(cue.position, options);
-          else if (cue.effect === 'breathing-channel') radio.playBreathingChannel(options);
-          else if (cue.effect === 'radio-open') radio.playRadioOpen(options);
-          else if (cue.effect === 'radio-close') radio.playRadioClose(options);
-          else if (cue.effect === 'footsteps-behind' && cue.position) radio.playSpatialOneShot('footsteps-behind', cue.position, options);
-          else if (cue.effect === 'metal-contraction' && cue.position) radio.playMetalContraction(cue.position, options);
-          else if (cue.effect === 'radio-static') radio.playStatic(0.18);
+          const play = () => {
+            if (cue.effect === 'knock' && cue.position) radio.playKnock(cue.position, { ...options, key: cue.key });
+            else if (cue.effect === 'chair' && cue.position) radio.playChair(cue.position, { ...options, key: cue.key });
+            else if (cue.effect === 'breathing-channel') {
+              if (cue.position) radio.playSpatialOneShot('breathing-channel', cue.position, { ...options, key: cue.key });
+              else radio.playBreathingChannel({ ...options, key: cue.key });
+            } else if (cue.effect === 'radio-open') radio.playRadioOpen({ ...options, key: cue.key });
+            else if (cue.effect === 'radio-close') radio.playRadioClose({ ...options, key: cue.key });
+            else if (cue.effect === 'footsteps-behind') radio.playFootstepsBehind({ ...options, key: cue.key });
+            else if (cue.effect === 'metal-contraction' && cue.position) radio.playMetalContraction(cue.position, { ...options, key: cue.key });
+            else if (cue.effect === 'radio-static') radio.playStatic(0.18);
+          };
+          if (cue.delay && cue.delay > 0) horrorTimers.schedule(`sound-${cue.key ?? cue.effect}`, cue.delay, play);
+          else play();
         } else if (cue.type === 'line') {
-          if (cue.speaker === 'entity') directorRef.current.recordConsequence('entity-contact');
           if (cue.speaker === 'park' && /not what came through/i.test(cue.text)) directorRef.current.recordConsequence('wrong-number-evidence');
-          if (cue.speaker === 'entity' || (cue.speaker === 'park' && /not what came through/i.test(cue.text))) {
+          if (cue.speaker === 'park' && /not what came through/i.test(cue.text)) {
             setEncounter(directorRef.current.snapshot);
           }
           const survivorId = cue.speaker === 'ward' || cue.speaker === 'mercer' || cue.speaker === 'park' || cue.speaker === 'sokolov'
             ? cue.speaker
             : null;
-          setLocalLine({
+          const line: PublicTransmission = {
             id: `horror-${performance.now()}-${cue.text.slice(0, 8)}`,
-            channelId: sessionRef.current.selectedChannel,
+            channelId: cue.speaker === 'ward' ? '01' : cue.speaker === 'mercer' ? '02' : cue.speaker === 'park' ? '03' : cue.speaker === 'sokolov' ? '04' : cue.speaker === 'entity' ? '05' : sessionRef.current.selectedChannel,
             speaker: survivorId ? 'survivor' : 'system',
             survivorId,
             text: cue.speaker === 'entity' ? `CHANNEL 05 // ${cue.text}` : cue.text,
             timestamp: Date.now(),
-          });
+          };
+          setLocalLine(line);
+          setHorrorLines((current) => [...current.slice(-3), line]);
           sessionRef.current.cancelSpeech();
           localReceivingRef.current = true;
           setLocalReceiving(true);
@@ -507,17 +523,17 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           if (cue.effect === 'window-presence') blockout.setWindowPresence(true);
           else if (cue.effect === 'chair-shift') blockout.setChairShift(true);
           else if (cue.effect === 'powerless-radio') blockout.setRadioException(true);
-          const timer = window.setTimeout(() => {
+          horrorTimers.schedule(`visual-${cue.effect}`, cue.duration, () => {
             if (cue.effect === 'window-presence') blockout.setWindowPresence(false);
             else if (cue.effect === 'chair-shift') blockout.setChairShift(false);
             else if (cue.effect === 'powerless-radio') blockout.setRadioException(false);
-          }, cue.duration * 1000);
-          horrorVisualTimers.push(timer);
+          });
         } else if (cue.type === 'choice') {
           setHorrorChoice(cue.prompt);
           input.releasePointerLock();
         } else if (cue.type === 'outcome') {
           setHorrorOutcome(cue.outcome);
+          setHorrorChoice(null);
           directorRef.current.recordConsequence(cue.outcome === 'looked' ? 'looked-behind' : 'refused-look');
           setEncounter(directorRef.current.snapshot);
         }
@@ -536,14 +552,15 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
         blockout.setBreakerOpen(false);
         setBreakerOpen(false);
         setLogbookOpen(false);
+        setDecisionDeferred(false);
         horrorDirectorRef.current.reset();
         horrorSignalTrackerRef.current.reset();
         horrorRuntimeRef.current.reset();
         environmentalSchedulerRef.current.reset();
         demoDirectorRef.current.reset();
         setDemoSnapshot(null);
-        for (const timer of horrorVisualTimers) window.clearTimeout(timer);
-        horrorVisualTimers.length = 0;
+        horrorTimers.clear();
+        setDirectionalCaption(null);
         blockout.setWindowPresence(false);
         blockout.setChairShift(false);
         blockout.setRadioException(false);
@@ -551,6 +568,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
         setLastHorrorEvent(null);
         setHorrorChoice(null);
         setHorrorOutcome(null);
+        setHorrorLines([]);
         airlockUnlocked = false;
         airlockOpen = false;
         displayState.power = 'normal';
@@ -603,7 +621,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
       timer.update();
       const rawDt = Math.max(timer.getDelta(), 0);
       const dt = Math.min(rawDt, 0.1);
-      elapsed += dt;
+      if (!pausedRef.current) elapsed += dt;
       const physicsStartedAt = performance.now();
       if (startedRef.current && !pausedRef.current) {
         input.poll(dt);
@@ -633,6 +651,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           const target = interaction.getTarget();
           if (logbookOpen) {
             setLogbookOpen(false);
+            setDecisionDeferred(false);
             playerMachine.endInspection();
             if (directorRef.current.snapshot.finalDecision === 'undecided') input.releasePointerLock();
             else void input.requestPointerLock();
@@ -755,10 +774,10 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
         radio.setRadioAudibility(gain, occluded);
       }
 
-      if (startedRef.current && !pausedRef.current) {
+      if (startedRef.current && !pausedRef.current && directorRef.current.snapshot.finalDecision === 'undecided') {
         directorRef.current.update(Math.min(rawDt, 0.5), controller.position, workstationRef.current);
         handleEncounterEvents();
-        const receiving = sessionRef.current.receiving || localReceivingRef.current;
+        const receiving = sessionRef.current.receiving || localReceivingRef.current || pttPhaseRef.current === 'recording' || pttPhaseRef.current === 'processing';
         const selectedSurvivor = sessionRef.current.state
           ? Object.values(sessionRef.current.state.survivors).find((survivor) => survivor.channelId === sessionRef.current.selectedChannel)
           : undefined;
@@ -797,11 +816,14 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           horrorSignalTrackerRef.current.snapshot(horrorInput),
         );
         const horrorSignals: HorrorSignals = horrorSignalTrackerRef.current.snapshot(horrorInput);
+        if (demo && breakerOpenRef.current) horrorDirectorRef.current.ensureTension(35);
         for (const event of horrorEvents) {
           handleHorrorCues(horrorRuntimeRef.current.start(event, horrorSignals));
         }
         handleHorrorEvents(horrorEvents);
         handleHorrorCues(horrorRuntimeRef.current.update(Math.min(rawDt, 0.5), horrorSignals));
+        if (horrorChoice && horrorRuntimeRef.current.snapshot().active !== 'do-not-turn-around') setHorrorChoice(null);
+        if (receiving && horrorRuntimeRef.current.snapshot().active === 'breathing-channel') radio.stopOneShot('breathing-channel');
         horrorAccumulator += dt;
         if (horrorAccumulator >= 0.25) {
           horrorAccumulator = 0;
@@ -870,6 +892,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
       if (frames === 0) firstFrameMs = performance.now() - initStartedAt;
 
       const now = performance.now();
+      horrorTimers.update(dt, pausedRef.current);
       performanceMonitorRef.current.recordFrame(now - lastFrame, { physicsMs, submitMs });
       performanceMonitorRef.current.setRendererStats({
         drawCalls: renderer.info.render.calls,
@@ -997,8 +1020,8 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           environmentalSchedulerRef.current.reset();
           demoDirectorRef.current.reset();
           setDemoSnapshot(null);
-          for (const timer of horrorVisualTimers) window.clearTimeout(timer);
-          horrorVisualTimers.length = 0;
+          horrorTimers.clear();
+          setDirectionalCaption(null);
           blockout.setWindowPresence(false);
           blockout.setChairShift(false);
           blockout.setRadioException(false);
@@ -1026,8 +1049,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
       window.removeEventListener('resize', onResize);
       input.dispose();
       timer.dispose();
-      for (const timer of horrorVisualTimers) window.clearTimeout(timer);
-      horrorVisualTimers.length = 0;
+      horrorTimers.clear();
       horrorCueHandlerRef.current = () => undefined;
       renderer.setAnimationLoop(null);
       blockout.dispose();
@@ -1114,7 +1136,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
     const modalOpen = logbookOpen ||
       Boolean(horrorChoice) ||
       (workstation && (encounter.phase === 'promise' || encounter.phase === 'promise-pending')) ||
-      (encounter.fifthRevealed && encounter.finalDecision === 'undecided') ||
+      (encounter.fifthRevealed && encounter.finalDecision === 'undecided' && !decisionDeferred) ||
       (encounter.finalDecision !== undefined && encounter.finalDecision !== 'undecided');
     if (modalOpen || paused) {
       inputRef.current?.releasePointerLock();
@@ -1123,7 +1145,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
       inputRef.current?.setEnabled(true);
     }
     modalOpenRef.current = modalOpen;
-  }, [logbookOpen, horrorChoice, workstation, encounter.phase, encounter.fifthRevealed, encounter.finalDecision, paused]);
+  }, [logbookOpen, horrorChoice, decisionDeferred, workstation, encounter.phase, encounter.fifthRevealed, encounter.finalDecision, paused]);
 
   const begin = async () => {
     if (session.busy || !assetReady || assetError) return;
@@ -1158,10 +1180,11 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
     playerMachineRef.current.resume();
     setPaused(false);
     session.resumeSpeech();
+    void sessionRef.current.getRadioAudio().resume();
     const modalOpen = logbookOpen ||
       Boolean(horrorChoice) ||
       (workstation && (encounter.phase === 'promise' || encounter.phase === 'promise-pending')) ||
-      (encounter.fifthRevealed && encounter.finalDecision === 'undecided') ||
+      (encounter.fifthRevealed && encounter.finalDecision === 'undecided' && !decisionDeferred) ||
       (encounter.finalDecision !== undefined && encounter.finalDecision !== 'undecided');
     inputRef.current?.setEnabled(true);
     if (!modalOpen) await inputRef.current?.requestPointerLock();
@@ -1227,10 +1250,13 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
   };
 
   const chooseHorror = (choice: 'look' | 'refuse') => {
-    horrorCueHandlerRef.current(horrorRuntimeRef.current.choose(choice));
-    setHorrorOutcome(horrorRuntimeRef.current.snapshot().outcome);
+    const active = horrorRuntimeRef.current.snapshot().active;
     setHorrorChoice(null);
-    horrorRuntimeRef.current.interrupt();
+    if (active === 'do-not-turn-around') {
+      horrorCueHandlerRef.current(horrorRuntimeRef.current.choose(choice));
+      setHorrorOutcome(horrorRuntimeRef.current.snapshot().outcome);
+      horrorRuntimeRef.current.interrupt();
+    }
     inputRef.current?.setEnabled(true);
     if (!logbookOpen && encounter.finalDecision === 'undecided') void inputRef.current?.requestPointerLock();
   };
@@ -1266,6 +1292,16 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           </div>
           <div className="relay-controls">WASD MOVE // E SIT / STAND // SPACE TRANSMIT // F TORCH // Q HALF-TURN // TAB RADIO</div>
           {directionalCaptions && directionalCaption && <div className="relay-directional-caption" role="status">{directionalCaption}</div>}
+          {!workstation && subtitles && horrorLines.length > 0 && (
+            <div className="relay-subtitle-overlay" aria-live="polite">
+              {horrorLines.slice(-3).map((line) => (
+                <div key={line.id} className={`relay-subtitle ${line.speaker}`}>
+                  <span>{line.survivorId?.toUpperCase() ?? (line.speaker === 'system' ? 'RELAY' : 'OPERATOR')}</span>
+                  <p>{line.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
           {demo && demoSnapshot && (
             <div className="relay-demo-guide" role="status" data-demo-step={demoSnapshot.stepIndex}>
               <span>HACKATHON DEMO // STEP {demoSnapshot.stepIndex + 1} / 7 // TARGET {demoSnapshot.target}</span>
@@ -1285,7 +1321,10 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           receiving={session.receiving || localReceiving}
           busy={session.busy}
           error={relayError ?? session.error}
+          responseFallback={session.responseFallback}
+          playbackSource={session.playbackSource}
           localLine={localLine}
+          horrorLines={horrorLines}
           subtitles={subtitles}
           promiseChoice={encounter.phase === 'promise' || encounter.phase === 'promise-pending'}
           promisePending={encounter.phase === 'promise-pending'}
@@ -1297,17 +1336,18 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           onClearError={() => { setRelayError(null); session.clearError(); }}
         />
       )}
-      {workstation && !paused && encounter.fifthRevealed && encounter.finalDecision === 'undecided' && (
-        <section className="relay-decision" role="dialog" aria-label="Final decision">
+      {workstation && !paused && encounter.fifthRevealed && encounter.finalDecision === 'undecided' && !decisionDeferred && (
+        <section className="relay-decision" role="dialog" aria-label="Final decision" aria-modal="true">
           <span>UNREGISTERED CARRIER // 05</span>
           <h2>SOMETHING IS USING VALE&apos;S VOICE</h2>
           <p>The operator log says the station answered before you did.</p>
+          <button type="button" onClick={() => setDecisionDeferred(true)}>INSPECT LOG FIRST</button>
           <button type="button" onClick={() => chooseOutcome('answer-vale')}>ANSWER THE VOICE</button>
           <button type="button" onClick={() => chooseOutcome('cut-carrier')}>CUT THE CARRIER</button>
         </section>
       )}
       {workstation && !paused && encounter.finalDecision && encounter.finalDecision !== 'undecided' && (
-        <section className="relay-ending" role="dialog" aria-label="Ending">
+        <section className="relay-ending" role="dialog" aria-label="Ending" aria-modal="true">
           <span>END OF WATCH</span>
           <h2>{encounter.endingTitle}</h2>
           <p>{encounter.endingText}</p>
@@ -1315,7 +1355,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
         </section>
       )}
       {logbookOpen && !paused && (
-        <section className="relay-logbook" role="dialog" aria-label="Operator log">
+        <section className="relay-logbook" role="dialog" aria-label="Operator log" aria-modal="true">
           <span>RELAY 04 // OPERATOR LOG</span>
           <h2>NIGHT WATCH ENTRIES</h2>
           {operatorLog.map((entry) => <p key={entry.id}><b>{entry.id}</b> {entry.text}</p>)}
@@ -1323,7 +1363,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
         </section>
       )}
       {horrorChoice && !paused && (
-        <section className="relay-decision" role="dialog" aria-label="Do not turn around">
+        <section className="relay-decision" role="dialog" aria-label="Do not turn around" aria-modal="true">
           <span>MERCER // URGENT</span>
           <h2>DO NOT TURN AROUND</h2>
           <p>{horrorChoice}</p>
@@ -1341,6 +1381,7 @@ export function RelayStation({ benchmark = false, demo = false }: RelayStationPr
           <button type="button" onClick={() => void begin()} disabled={session.busy || !assetReady || Boolean(assetError)}>{assetError ? 'ASSET LOAD FAILED' : !assetReady ? 'LOADING STATION…' : session.busy ? 'ESTABLISHING LINK…' : 'BEGIN SHIFT'}</button>
           {(session.error || relayError) && <p className="relay-error" role="alert">{relayError ?? session.error}</p>}
           {assetError && <p className="relay-error" role="alert">{assetError}</p>}
+          {assetError && <a href="/">RETURN TO WORKSTATION</a>}
           <small>Click to capture the mouse. If capture is unavailable, drag to look and use arrow keys or Q to turn.</small>
         </section>
       )}
