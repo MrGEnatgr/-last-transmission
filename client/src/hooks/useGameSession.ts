@@ -179,8 +179,9 @@ export function useGameSession() {
     }
   }, [busy, getAudio, playOpening, poweredOn]);
 
-  const send = useCallback(async (transcript: string) => {
+  const send = useCallback(async (transcript: string, channelOverride?: ChannelId) => {
     if (!state || !transcript.trim() || busy) return;
+    const channelId = channelOverride ?? selectedChannel;
     const operation = operations.current.begin();
     const isCurrent = () => operations.current.isCurrent(operation.generation) && !operation.signal.aborted;
     setBusy(true);
@@ -188,7 +189,7 @@ export function useGameSession() {
     try {
       getAudio().playRelayClick();
       const result = await transmit(state.sessionId, {
-        channelId: selectedChannel,
+        channelId,
         transcript,
       }, operation.signal);
       if (!isCurrent() || sessionIdRef.current !== state.sessionId) return;
@@ -197,7 +198,7 @@ export function useGameSession() {
       setLastActionResult(result.actionResult);
       if (result.response) {
         const survivorId = Object.values(result.state.survivors).find(
-          (survivor) => survivor.channelId === selectedChannel,
+          (survivor) => survivor.channelId === channelId,
         )?.id;
         if (survivorId) speak(result.response.dialogue, survivorId, {}, operation);
       }
@@ -239,10 +240,10 @@ export function useGameSession() {
     setLastActionResult(null);
   }, [getAudio, invalidateOperation]);
 
-  const restoreRelayPower = useCallback(async () => {
+  const restoreRelayPower = useCallback(async (signal?: AbortSignal) => {
     const sessionId = sessionIdRef.current;
     if (!sessionId) return false;
-    const nextState = await applyRelayEvent(sessionId, { type: 'power_restored' });
+    const nextState = await applyRelayEvent(sessionId, { type: 'power_restored' }, signal);
     if (sessionIdRef.current !== sessionId) return false;
     setState(nextState);
     return true;

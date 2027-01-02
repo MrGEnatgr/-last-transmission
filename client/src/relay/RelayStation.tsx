@@ -8,7 +8,11 @@ import type { LookMethod } from './input.js';
 import { createCollisionWorld } from './collision.js';
 import type { CollisionWorld } from './collision.js';
 import { RELAY_LAYOUT } from './layout.js';
-import { buildBlockoutScene } from './SceneBuilder.js';
+import { buildV3Scene } from './V3Scene.js';
+import { PlayerStateMachine } from './PlayerStateMachine.js';
+import type { PlayerState } from './PlayerStateMachine.js';
+import { CircuitPanel, CIRCUIT_ORDER } from './CircuitPanel.js';
+import type { CircuitId } from './CircuitPanel.js';
 import { InteractionSystem } from './InteractionSystem.js';
 import type { RelayDisplayState } from './Displays.js';
 import { EncounterDirector } from './EncounterDirector.js';
@@ -32,6 +36,9 @@ interface RelayDebugState {
   paused: boolean;
   started: boolean;
   workstation: boolean;
+  playerState: PlayerState;
+  breakerOpen: boolean;
+  airlockOpen: boolean;
   encounter: EncounterSnapshot['phase'];
   power: RelayDisplayState['power'];
 }
@@ -60,6 +67,13 @@ declare global {
       scene: THREE.Scene;
       getState: () => RelayDebugState;
       getEncounter: () => EncounterSnapshot;
+      setView: (view: { x: number; z: number; yaw?: number; pitch?: number }) => void;
+      lookAt: (x: number, y: number, z: number) => void;
+      sit: () => void;
+      stand: () => void;
+      setFlashlight: (on: boolean) => void;
+      advanceEncounter: (seconds: number) => void;
+      resetEncounter: () => void;
     };
   }
 }
@@ -79,7 +93,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [sensitivity, setSensitivity] = useState(0.0022);
   const [fov, setFov] = useState(68);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [renderScale, setRenderScale] = useState<'auto' | 'high' | 'low'>('auto');
+  const [renderScale, setRenderScale] = useState<'low' | 'medium' | 'high'>('medium');
+  const [assetReady, setAssetReady] = useState(false);
+  const [assetError, setAssetError] = useState<string | null>(null);
+  const [breakerOpen, setBreakerOpen] = useState(false);
+  const [logbookOpen, setLogbookOpen] = useState(false);
+  const [operatorLog, setOperatorLog] = useState<readonly { id: string; text: string }[]>([]);
   const [workstation, setWorkstation] = useState(false);
   const [encounter, setEncounter] = useState<EncounterSnapshot>(directorRef.current.snapshot);
   const [localLine, setLocalLine] = useState<PublicTransmission | null>(null);
@@ -88,10 +107,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [relaySync, setRelaySync] = useState<'idle' | 'pending' | 'confirmed' | 'failed'>('idle');
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const workstationRef = useRef(false);
+  const breakerOpenRef = useRef(false);
   const localReceivingRef = useRef(false);
   const [debug, setDebug] = useState<RelayDebugState>({
-    x: 3,
-    z: 2,
+    x: RELAY_LAYOUT.points.radio.x,
+    z: RELAY_LAYOUT.points.radio.z,
     yaw: 0,
     pitch: 0,
     speed: 0,
@@ -100,6 +120,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     paused: false,
     started: false,
     workstation: false,
+    playerState: 'STANDING',
+    breakerOpen: false,
+    airlockOpen: false,
     encounter: 'idle',
     power: 'normal',
   });
@@ -121,24 +144,32 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const pausedRef = useRef(true);
   const flashlightRef = useRef(false);
   const controllerRef = useRef<PlayerController | null>(null);
+  const playerMachineRef = useRef(new PlayerStateMachine());
+  const circuitsRef = useRef(new CircuitPanel());
   const inputRef = useRef<InputManager | null>(null);
+  const modalOpenRef = useRef(false);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const flashlightLightRef = useRef<THREE.SpotLight | null>(null);
   const softwareRendererRef = useRef(false);
   const relaySyncInFlightRef = useRef(false);
   const relaySyncGenerationRef = useRef(0);
+  const relaySyncAbortRef = useRef<AbortController | null>(null);
   const sceneApiRef = useRef<{
     enterWorkstation: () => void;
     exitWorkstation: () => void;
     reset: () => void;
     startBenchmark: () => void;
+    setCircuit: (id: CircuitId, state: 'off' | 'on' | 'trip') => void;
+    setBreakerOpen: (open: boolean) => void;
+    isBreakerOpen: () => boolean;
+    setFlashlight: (on: boolean) => void;
+    setQuality: (quality: 'low' | 'medium' | 'high') => void;
   } | null>(null);
 
   const submitTransmission = useCallback(async (text: string) => {
     await session.send(text);
     const phase = directorRef.current.snapshot.phase;
-    if ((phase === 'promise' || phase === 'promise-pending') && /\bpromise\b|\bi will\b|\bi'll\b|trust me/i.test(text)) {
+    if (sessionRef.current.selectedChannel === '02' && (phase === 'promise' || phase === 'promise-pending') && /\bpromise\b|\bi will\b|\bi'll\b|trust me/i.test(text)) {
       directorRef.current.confirmPromise(true);
       setEncounter(directorRef.current.snapshot);
     }
@@ -155,6 +186,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const syncRelayPower = useCallback(async () => {
     if (relaySyncInFlightRef.current) return false;
     relaySyncInFlightRef.current = true;
+    const controller = new AbortController();
+    relaySyncAbortRef.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
     const generation = relaySyncGenerationRef.current;
     setRelaySync('pending');
     setRelayError(null);
@@ -162,7 +196,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       for (let attempt = 0; attempt < 3; attempt += 1) {
         if (generation !== relaySyncGenerationRef.current) return false;
         try {
-          const restored = await sessionRef.current.restoreRelayPower();
+          const restored = await sessionRef.current.restoreRelayPower(controller.signal);
           if (generation !== relaySyncGenerationRef.current) return false;
           if (restored) {
             directorRef.current.confirmRelaySync();
@@ -181,13 +215,17 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       }
       return false;
     } finally {
-      relaySyncInFlightRef.current = false;
+      window.clearTimeout(timeout);
+      if (relaySyncAbortRef.current === controller) relaySyncAbortRef.current = null;
+      if (generation === relaySyncGenerationRef.current) relaySyncInFlightRef.current = false;
     }
   }, []);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    let cancelled = false;
+    let cleanup = () => undefined;
     const initStartedAt = performance.now();
 
     let renderer: THREE.WebGLRenderer;
@@ -214,31 +252,35 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     mount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
-    const blockout = buildBlockoutScene();
-    const scene = blockout.scene;
     const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / window.innerHeight, 0.05, 60);
     camera.rotation.order = 'YXZ';
-    scene.add(camera);
     cameraRef.current = camera;
+    void (async () => {
+    let blockout: Awaited<ReturnType<typeof buildV3Scene>>;
+    try {
+      blockout = await buildV3Scene(renderer, camera);
+    } catch (error) {
+      if (!cancelled) setAssetError(error instanceof Error ? error.message : String(error));
+      renderer.dispose(); renderer.domElement.remove(); rendererRef.current = null;
+      return;
+    }
+    if (cancelled) { blockout.dispose(); renderer.dispose(); renderer.domElement.remove(); return; }
+    const scene = blockout.scene;
+    scene.add(camera);
+    setAssetReady(true);
+    blockout.setQuality(softwareRenderer ? 'low' : renderScale);
     const interaction = new InteractionSystem(camera, blockout.interactives, blockout.occluders);
-
-    const flashlightLight = new THREE.SpotLight(0xffe6b8, 0, 18, Math.PI / 7, 0.55, 1.4);
-    flashlightLight.position.set(0.12, -0.08, 0);
-    flashlightLight.target.position.set(0, 0, -1);
-    flashlightLight.castShadow = false;
-    flashlightLight.shadow.mapSize.set(512, 512);
-    flashlightLight.shadow.bias = -0.0005;
-    camera.add(flashlightLight);
-    camera.add(flashlightLight.target);
-    flashlightLightRef.current = flashlightLight;
 
     const controller = new PlayerController({ x: RELAY_LAYOUT.points.radio.x, z: RELAY_LAYOUT.points.radio.z });
     controllerRef.current = controller;
     let world: CollisionWorld = createCollisionWorld(RELAY_LAYOUT, false);
     let shutterCollisionOpen = false;
+    let airlockUnlocked = false;
+    let airlockOpen = false;
     const pause = () => {
       if (!startedRef.current) return;
       pausedRef.current = true;
+      playerMachineRef.current.pause();
       input.setEnabled(false);
       input.releasePointerLock();
       controllerResetRef.current();
@@ -256,6 +298,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     let accumulator = 0;
     let lastHudUpdate = 0;
     let frames = 0;
+    let statsCaptured = false;
     let firstFrameMs = 0;
     let sampleStart = performance.now();
     let lastFrame = sampleStart;
@@ -266,22 +309,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     let audioAccumulator = 0;
     let breathElapsed = 0;
     let encounterAccumulator = 0;
+    let previousPlayerState = playerMachineRef.current.state;
     const audioRaycaster = new THREE.Raycaster();
-    const radioEmitter = new THREE.Vector3(3.62, 1.2, 0.57);
+    const radioEmitter = new THREE.Vector3(0.62, 1.2, 0.57);
     const audioDirection = new THREE.Vector3();
-    const operatingPosition = new THREE.Vector3(3.55, controller.eyeHeight, 1.55);
-    const savedPose = { current: null as null | { x: number; z: number; yaw: number; pitch: number } };
-    const cameraTransition = {
-      current: null as null | {
-        fromPosition: THREE.Vector3;
-        toPosition: THREE.Vector3;
-        fromYaw: number;
-        toYaw: number;
-        fromPitch: number;
-        toPitch: number;
-        elapsed: number;
-      },
-    };
+    const playerMachine = playerMachineRef.current;
+    const circuits = circuitsRef.current;
     const frameTimes: number[] = [];
     const physicsTimes: number[] = [];
     const submitTimes: number[] = [];
@@ -297,42 +330,20 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
 
     const enterWorkstation = () => {
       if (workstationRef.current) return;
-      savedPose.current = {
-        x: controller.position.x,
-        z: controller.position.z,
-        yaw: controller.yaw,
-        pitch: controller.pitch,
-      };
-      cameraTransition.current = {
-        fromPosition: camera.position.clone(),
-        toPosition: operatingPosition.clone(),
-        fromYaw: controller.yaw,
-        toYaw: 0,
-        fromPitch: controller.pitch,
-        toPitch: -0.22,
-        elapsed: 0,
-      };
+      playerMachine.setStandPosition(controller.position.x, controller.position.z);
+      playerMachine.requestSit();
       workstationRef.current = true;
-      controller.position = { x: operatingPosition.x, z: operatingPosition.z };
       controller.velocity = { x: 0, z: 0 };
+      sessionRef.current.getRadioAudio().playEquipment('chair');
       setWorkstation(true);
     };
 
     const exitWorkstation = () => {
       if (!workstationRef.current) return;
-      const saved = savedPose.current;
-      cameraTransition.current = {
-        fromPosition: camera.position.clone(),
-        toPosition: new THREE.Vector3(saved?.x ?? controller.position.x, controller.eyeHeight, saved?.z ?? controller.position.z),
-        fromYaw: controller.yaw,
-        toYaw: saved?.yaw ?? controller.yaw,
-        fromPitch: controller.pitch,
-        toPitch: saved?.pitch ?? controller.pitch,
-        elapsed: 0,
-      };
+      playerMachine.requestStand();
       workstationRef.current = false;
-      if (saved) controller.position = { x: saved.x, z: saved.z };
       controller.velocity = { x: 0, z: 0 };
+      sessionRef.current.getRadioAudio().playEquipment('chair');
       setWorkstation(false);
     };
 
@@ -365,16 +376,12 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           }
         } else if (event.type === 'power') {
           displayState.power = event.state;
+          if (event.state === 'unstable' || event.state === 'brownout') radio.playEquipment('electrical');
         } else if (event.type === 'shutter') {
-          blockout.setShutterOpen(event.open);
+          airlockUnlocked = event.open;
           if (event.open) {
-            shutterCollisionOpen = false;
-            blockout.setBreakerOn(true);
             radio.playEquipment('breaker');
             void syncRelayPower();
-          } else {
-            world = createCollisionWorld(RELAY_LAYOUT, false);
-            shutterCollisionOpen = false;
           }
         } else if (event.type === 'horror') {
           radio.playHorrorPulse();
@@ -388,8 +395,14 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       exitWorkstation,
       reset() {
         workstationRef.current = false;
-        savedPose.current = null;
-        cameraTransition.current = null;
+        playerMachine.reset(RELAY_LAYOUT.points.radio);
+        circuits.reset();
+        breakerOpenRef.current = false;
+        blockout.setBreakerOpen(false);
+        setBreakerOpen(false);
+        setLogbookOpen(false);
+        airlockUnlocked = false;
+        airlockOpen = false;
         displayState.power = 'normal';
         displayState.channel = '02';
         displayState.frequency = 121.525;
@@ -400,8 +413,21 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         shutterCollisionOpen = false;
         setWorkstation(false);
       },
+      setCircuit(id, state) {
+        circuits.set(id, state);
+        blockout.setCircuit(id, state);
+      },
+      setBreakerOpen(open) {
+        breakerOpenRef.current = open;
+        blockout.setBreakerOpen(open);
+        setBreakerOpen(open);
+      },
+      isBreakerOpen() { return blockout.isBreakerOpen(); },
+      setFlashlight(on) { blockout.setFlashlight(on); },
+      setQuality(quality) { blockout.setQuality(quality); },
       startBenchmark() {
         frames = 0;
+        statsCaptured = false;
         firstFrameMs = 0;
         sampleStart = performance.now();
         lastFrame = sampleStart;
@@ -428,19 +454,19 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       if (startedRef.current && !pausedRef.current) {
         input.poll(dt);
         const look = input.consumeLookDelta();
-        controller.addLook(look.x, look.y);
-        if (workstationRef.current) {
-          controller.yaw = Math.max(-0.5, Math.min(0.5, controller.yaw));
-          controller.pitch = Math.max(-0.58, Math.min(0.12, controller.pitch));
-        } else if (!cameraTransition.current && input.consumePressed('halfTurn')) {
-          controller.halfTurn();
+        if (!modalOpenRef.current) playerMachine.addLook(look.x, look.y, sensitivity);
+        const halfTurnPressed = input.consumePressed('halfTurn');
+        if (!modalOpenRef.current && playerMachine.state === 'STANDING' && halfTurnPressed) {
+          playerMachine.addLook(Math.PI / sensitivity, 0, sensitivity);
         }
-        if (input.consumePressed('flashlight')) {
+        const flashlightPressed = input.consumePressed('flashlight');
+        if (flashlightPressed && !modalOpenRef.current) {
           flashlightRef.current = !flashlightRef.current;
-          flashlightLight.intensity = flashlightRef.current ? 26 : 0;
+          blockout.setFlashlight(flashlightRef.current);
           setFlashlight(flashlightRef.current);
         }
-        if (input.consumePressed('workstation')) {
+        const workstationPressed = input.consumePressed('workstation');
+        if (workstationPressed && !modalOpenRef.current) {
           if (workstationRef.current) {
             input.releasePointerLock();
             window.setTimeout(() => textInputRef.current?.focus(), 0);
@@ -448,18 +474,60 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
             enterWorkstation();
           }
         }
-        if (input.consumePressed('interact')) {
-          if (workstationRef.current) {
+        const interactPressed = input.consumePressed('interact');
+        if (interactPressed) {
+          const target = interaction.getTarget();
+          if (logbookOpen) {
+            setLogbookOpen(false);
+            playerMachine.endInspection();
+            if (directorRef.current.snapshot.finalDecision === 'undecided') input.releasePointerLock();
+            else void input.requestPointerLock();
+          } else if (workstationRef.current && target?.id !== 'logbook') {
             exitWorkstation();
-          } else {
-            const target = interaction.getTarget();
-            if (target) {
+          } else if (target) {
+            if (!modalOpenRef.current || target.id === 'logbook') {
               setLastInteraction(target.label);
-              if (target.id === 'radio' || target.id === 'microphone' || target.id === 'keyboard') {
+              if (target.id === 'chair' || target.id === 'radio' || target.id === 'microphone' || target.id === 'keyboard') {
                 enterWorkstation();
+              } else if (target.id === 'logbook') {
+                const entries = directorRef.current.inspectOperatorLog();
+                if (entries.length) {
+                  setOperatorLog(entries);
+                  setLogbookOpen(true);
+                  playerMachine.beginInspection();
+                  input.releasePointerLock();
+                  handleEncounterEvents();
+                } else {
+                  setLocalLine({ id: `log-${performance.now()}`, channelId: sessionRef.current.selectedChannel, speaker: 'system', survivorId: null, text: 'OPERATOR LOG // No final entry recorded.', timestamp: Date.now() });
+                }
               } else if (target.id === 'breaker') {
-                if (!directorRef.current.restorePower()) setLastInteraction('Breaker already engaged');
-                handleEncounterEvents();
+                const phase = directorRef.current.snapshot.phase;
+                if (phase === 'blackout' || phase === 'separation') {
+                  const open = !breakerOpenRef.current;
+                  breakerOpenRef.current = open;
+                  blockout.setBreakerOpen(open);
+                  setBreakerOpen(open);
+                  sessionRef.current.getRadioAudio().playEquipment('breaker');
+                } else setLastInteraction('Breaker already engaged');
+              } else if (target.id.startsWith('circuit-') && breakerOpenRef.current) {
+                const id = target.id.slice(8) as CircuitId;
+                const restored = circuits.toggle(id);
+                for (const circuit of CIRCUIT_ORDER) blockout.setCircuit(circuit, circuits.get(circuit));
+                sessionRef.current.getRadioAudio().playEquipment('breaker');
+                if (restored) {
+                  directorRef.current.restorePower();
+                  handleEncounterEvents();
+                } else if (circuits.progress === 0) setLastInteraction('Trip detected. Start again with MAIN.');
+              } else if (target.id === 'door') {
+                if (airlockUnlocked && !airlockOpen) {
+                  airlockOpen = true;
+                  displayState.shutterOpen = true;
+                  blockout.setShutterOpen(true);
+                  sessionRef.current.getRadioAudio().playEquipment('breaker');
+                  setLocalLine({ id: `door-${performance.now()}`, channelId: sessionRef.current.selectedChannel, speaker: 'system', survivorId: null, text: 'AIRLOCK // Seal released. The wheel is turning.', timestamp: Date.now() });
+                } else {
+                  setLocalLine({ id: `door-${performance.now()}`, channelId: sessionRef.current.selectedChannel, speaker: 'system', survivorId: null, text: airlockOpen ? 'AIRLOCK // Open to the exterior.' : 'AIRLOCK // Sealed from the other side.', timestamp: Date.now() });
+                }
               } else if (target.id === 'bunk-phone') {
                 directorRef.current.inspectPhone();
                 sessionRef.current.getRadioAudio().playEquipment('phone');
@@ -470,7 +538,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
             }
           }
         }
-        if (!workstationRef.current && !cameraTransition.current) {
+        controller.yaw = playerMachine.pose.yaw;
+        controller.pitch = playerMachine.pose.pitch;
+        if (playerMachine.state === 'STANDING' && !modalOpenRef.current) {
           accumulator += dt;
           let steps = 0;
           while (accumulator >= fixedStep && steps < 6) {
@@ -487,23 +557,29 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       }
       if (frames < 60) physicsTimes.push(performance.now() - physicsStartedAt);
 
-      if (cameraTransition.current && !pausedRef.current) {
-        const transition = cameraTransition.current;
-        transition.elapsed += dt;
-        const t = Math.min(1, transition.elapsed / 0.42);
-        const eased = t * t * (3 - 2 * t);
-        camera.position.lerpVectors(transition.fromPosition, transition.toPosition, eased);
-        controller.yaw = transition.fromYaw + (transition.toYaw - transition.fromYaw) * eased;
-        controller.pitch = transition.fromPitch + (transition.toPitch - transition.fromPitch) * eased;
-        if (t >= 1) cameraTransition.current = null;
-      } else {
+      if (!pausedRef.current) playerMachine.update(Math.min(rawDt, 0.5));
+      const pose = playerMachine.pose;
+      if (playerMachine.state === 'STANDING' && previousPlayerState !== 'STANDING') {
+        controller.position = { x: pose.x, z: pose.z };
+        controller.velocity = { x: 0, z: 0 };
+      }
+      previousPlayerState = playerMachine.state;
+      controller.yaw = pose.yaw;
+      controller.pitch = pose.pitch;
+      if (playerMachine.state === 'STANDING') {
         camera.position.set(controller.position.x, controller.eyeHeight, controller.position.z);
         if (!controller.reducedMotion && controller.speed > 0.1) {
           bobTime += dt * controller.speed * 4.2;
           camera.position.y += Math.sin(bobTime) * 0.008;
         }
+      } else {
+        camera.position.set(pose.x, pose.eyeHeight, pose.z);
+        if (['SEATED', 'OPERATING_RADIO', 'INSPECTING'].includes(playerMachine.state)) {
+          controller.position = { x: pose.x, z: pose.z };
+        }
       }
       camera.rotation.set(controller.pitch, controller.yaw, 0, 'YXZ');
+      blockout.setSeated(playerMachine.state === 'SEATED' || playerMachine.state === 'OPERATING_RADIO' || playerMachine.state === 'INSPECTING');
 
       const radio = sessionRef.current.getRadioAudio();
       radio.setSpatialListener(camera.position.x, camera.position.y, camera.position.z, -Math.sin(controller.yaw), -Math.cos(controller.yaw));
@@ -552,7 +628,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         shutterCollisionOpen = true;
       }
       const submitStartedAt = performance.now();
-      renderer.render(scene, camera);
+      blockout.render();
       const submitMs = performance.now() - submitStartedAt;
       if (frames < 60) submitTimes.push(submitMs);
       if (frames === 0) firstFrameMs = performance.now() - initStartedAt;
@@ -571,6 +647,9 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           paused: pausedRef.current,
           started: startedRef.current,
           workstation: workstationRef.current,
+          playerState: playerMachine.state,
+          breakerOpen,
+          airlockOpen,
           encounter: directorRef.current.snapshot.phase,
           power: displayState.power,
         };
@@ -581,7 +660,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       if (frames < 60) frameTimes.push(now - lastFrame);
       lastFrame = now;
       frames += 1;
-      if (frames === 60) {
+      if (!statsCaptured && frames >= 2 && now - sampleStart >= 3000) {
+        statsCaptured = true;
         const sampleElapsed = now - sampleStart;
         const sorted = [...frameTimes].sort((a, b) => a - b);
         const sortedPhysics = [...physicsTimes].sort((a, b) => a - b);
@@ -608,9 +688,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     });
 
     const onResize = () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      blockout.resize(window.innerWidth, window.innerHeight);
     };
     window.addEventListener('resize', onResize);
 
@@ -631,14 +710,50 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           paused: pausedRef.current,
           started: startedRef.current,
           workstation: workstationRef.current,
+          playerState: playerMachine.state,
+          breakerOpen,
+          airlockOpen,
           encounter: directorRef.current.snapshot.phase,
           power: displayState.power,
         }),
         getEncounter: () => directorRef.current.snapshot,
+        setView(view) {
+          if (playerMachine.state !== 'STANDING') return;
+          controller.position = { x: view.x, z: view.z };
+          playerMachine.setStandPosition(view.x, view.z);
+          if (view.yaw !== undefined) playerMachine.addLook((playerMachine.pose.yaw - view.yaw) / sensitivity, 0, sensitivity);
+          if (view.pitch !== undefined) playerMachine.addLook(0, (playerMachine.pose.pitch - view.pitch) / sensitivity, sensitivity);
+        },
+        lookAt(x, y, z) {
+          const dx = x - camera.position.x, dy = y - camera.position.y, dz = z - camera.position.z;
+          const yaw = Math.atan2(-dx, -dz);
+          const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+          playerMachine.addLook((playerMachine.pose.yaw - yaw) / sensitivity, 0, sensitivity);
+          playerMachine.addLook(0, (playerMachine.pose.pitch - pitch) / sensitivity, sensitivity);
+        },
+        sit() { sceneApiRef.current?.enterWorkstation(); },
+        stand() { sceneApiRef.current?.exitWorkstation(); },
+        setFlashlight(on) {
+          flashlightRef.current = on;
+          blockout.setFlashlight(on);
+          setFlashlight(on);
+        },
+        advanceEncounter(seconds) {
+          const steps = Math.ceil(seconds * 10);
+          for (let index = 0; index < steps; index += 1) directorRef.current.update(0.1, controller.position, workstationRef.current);
+          handleEncounterEvents();
+        },
+        resetEncounter() {
+          directorRef.current = new EncounterDirector();
+          directorRef.current.start();
+          displayState.power = 'normal';
+          setLocalLine(null);
+          setEncounter(directorRef.current.snapshot);
+        },
       };
     }
 
-    return () => {
+    cleanup = () => {
       window.removeEventListener('resize', onResize);
       input.dispose();
       timer.dispose();
@@ -652,6 +767,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       cameraRef.current = null;
       if (window.__relay) delete window.__relay;
     };
+    })();
+    return () => { cancelled = true; cleanup(); };
   }, []);
 
   useEffect(() => {
@@ -659,6 +776,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       controllerRef.current.sensitivity = sensitivity;
       controllerRef.current.reducedMotion = reducedMotion;
     }
+    playerMachineRef.current.setReducedMotion(reducedMotion);
     if (cameraRef.current) {
       cameraRef.current.fov = fov;
       cameraRef.current.updateProjectionMatrix();
@@ -666,15 +784,21 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   }, [sensitivity, fov, reducedMotion]);
 
   useEffect(() => {
+    if (controller.phase === 'receiving' || controller.phase === 'processing') playerMachineRef.current.beginTransmission();
+    else playerMachineRef.current.endTransmission();
+  }, [controller.phase, workstation]);
+
+  useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
     const ratio = renderScale === 'high'
       ? Math.min(window.devicePixelRatio, 1.5)
-      : renderScale === 'low'
-        ? softwareRendererRef.current ? 0.35 : 0.75
-        : softwareRendererRef.current ? 0.5 : Math.min(window.devicePixelRatio, 1.5);
+      : renderScale === 'medium'
+        ? softwareRendererRef.current ? 0.35 : Math.min(window.devicePixelRatio, 1)
+        : softwareRendererRef.current ? 0.35 : 0.75;
     renderer.setPixelRatio(ratio);
     renderer.setSize(window.innerWidth, window.innerHeight);
+    sceneApiRef.current?.setQuality(renderScale);
   }, [renderScale]);
 
   useEffect(() => {
@@ -693,11 +817,21 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   }, [workstation, paused, session.busy, session.receiving, localReceiving, controller.phase, encounter.fifthRevealed, session.selectChannel]);
 
   useEffect(() => {
-    if (workstation && encounter.phase === 'promise') inputRef.current?.releasePointerLock();
-  }, [encounter.phase, workstation]);
+    const modalOpen = logbookOpen ||
+      (workstation && (encounter.phase === 'promise' || encounter.phase === 'promise-pending')) ||
+      (encounter.fifthRevealed && encounter.finalDecision === 'undecided') ||
+      (encounter.finalDecision !== undefined && encounter.finalDecision !== 'undecided');
+    if (modalOpen || paused) {
+      inputRef.current?.releasePointerLock();
+      if (paused) inputRef.current?.setEnabled(false);
+    } else {
+      inputRef.current?.setEnabled(true);
+    }
+    modalOpenRef.current = modalOpen;
+  }, [logbookOpen, workstation, encounter.phase, encounter.fifthRevealed, encounter.finalDecision, paused]);
 
   const begin = async () => {
-    if (session.busy) return;
+    if (session.busy || !assetReady || assetError) return;
     setRelayError(null);
     setRelaySync('idle');
     const ready = await session.powerOn({ relayEncounter: true });
@@ -716,10 +850,15 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
 
   const resume = async () => {
     pausedRef.current = false;
+    playerMachineRef.current.resume();
     setPaused(false);
     session.resumeSpeech();
+    const modalOpen = logbookOpen ||
+      (workstation && (encounter.phase === 'promise' || encounter.phase === 'promise-pending')) ||
+      (encounter.fifthRevealed && encounter.finalDecision === 'undecided') ||
+      (encounter.finalDecision !== undefined && encounter.finalDecision !== 'undecided');
     inputRef.current?.setEnabled(true);
-    await inputRef.current?.requestPointerLock();
+    if (!modalOpen) await inputRef.current?.requestPointerLock();
   };
 
   const restart = async () => {
@@ -727,10 +866,13 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     const restarted = await session.restart();
     if (!restarted) return;
     relaySyncGenerationRef.current += 1;
+    relaySyncAbortRef.current?.abort();
+    relaySyncAbortRef.current = null;
+    relaySyncInFlightRef.current = false;
     controller.reset();
     controllerRef.current?.reset({ x: RELAY_LAYOUT.points.radio.x, z: RELAY_LAYOUT.points.radio.z }, 0);
     flashlightRef.current = false;
-    if (flashlightLightRef.current) flashlightLightRef.current.intensity = 0;
+    sceneApiRef.current?.setFlashlight(false);
     setFlashlight(false);
     setLocalLine(null);
     setRelayError(null);
@@ -744,10 +886,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   };
 
   const choosePromise = async (made: boolean) => {
-    void inputRef.current?.requestPointerLock();
     if (!made) {
       directorRef.current.confirmPromise(false);
       setEncounter(directorRef.current.snapshot);
+      inputRef.current?.setEnabled(true);
+      void inputRef.current?.requestPointerLock();
       return;
     }
     directorRef.current.requestPromise();
@@ -755,13 +898,22 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     setRelayError(null);
     try {
       session.selectChannel('02');
-      await session.send("I'll stay on the radio.");
+      await session.send("I'll stay on the radio.", '02');
       directorRef.current.confirmPromise(true);
     } catch {
       directorRef.current.confirmPromise(false);
     } finally {
       setEncounter(directorRef.current.snapshot);
+      inputRef.current?.setEnabled(true);
+      void inputRef.current?.requestPointerLock();
     }
+  };
+
+  const chooseOutcome = (outcome: 'answer-vale' | 'cut-carrier') => {
+    if (!directorRef.current.chooseFinalOutcome(outcome)) return;
+    setLocalLine(null);
+    setEncounter(directorRef.current.snapshot);
+    sessionRef.current.getRadioAudio().playHorrorPulse();
   };
 
   return (
@@ -772,6 +924,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       data-paused={paused}
       data-focus={focusLabel ?? ''}
       data-workstation={workstation}
+      data-player-state={debug.playerState}
+      data-breaker-open={breakerOpen}
       data-encounter={encounter.phase}
       data-power={encounter.power}
       data-relay-sync={relaySync}
@@ -790,7 +944,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
             <small>POWER {encounter.power.toUpperCase()} // {encounter.objective.toUpperCase()}</small>
             {lastInteraction && <small>LAST // {lastInteraction.toUpperCase()}</small>}
           </div>
-          <div className="relay-controls">WASD MOVE // SHIFT HURRY // E INTERACT // F TORCH // Q HALF-TURN // TAB WORKSTATION</div>
+          <div className="relay-controls">WASD MOVE // E SIT / STAND // SPACE TRANSMIT // F TORCH // Q HALF-TURN // TAB RADIO</div>
         </div>
       )}
       {workstation && !paused && (
@@ -813,14 +967,40 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           onClearError={() => { setRelayError(null); session.clearError(); }}
         />
       )}
+      {workstation && !paused && encounter.fifthRevealed && encounter.finalDecision === 'undecided' && (
+        <section className="relay-decision" role="dialog" aria-label="Final decision">
+          <span>UNREGISTERED CARRIER // 05</span>
+          <h2>SOMETHING IS USING VALE&apos;S VOICE</h2>
+          <p>The operator log says the station answered before you did.</p>
+          <button type="button" onClick={() => chooseOutcome('answer-vale')}>ANSWER THE VOICE</button>
+          <button type="button" onClick={() => chooseOutcome('cut-carrier')}>CUT THE CARRIER</button>
+        </section>
+      )}
+      {workstation && !paused && encounter.finalDecision && encounter.finalDecision !== 'undecided' && (
+        <section className="relay-ending" role="dialog" aria-label="Ending">
+          <span>END OF WATCH</span>
+          <h2>{encounter.finalDecision === 'answer-vale' ? 'THE STATION KEEPS LISTENING' : 'SILENCE ON CHANNEL 02'}</h2>
+          <p>{encounter.finalDecision === 'answer-vale' ? 'You answered Vale. Mercer is still on the radio. The carrier never closes.' : 'You cut Carrier 05. Mercer returns. Whatever was outside is no longer transmitting.'}</p>
+          <button type="button" onClick={() => void restart()} disabled={session.busy}>RESTART SHIFT</button>
+        </section>
+      )}
+      {logbookOpen && !paused && (
+        <section className="relay-logbook" role="dialog" aria-label="Operator log">
+          <span>RELAY 04 // OPERATOR LOG</span>
+          <h2>NIGHT WATCH ENTRIES</h2>
+          {operatorLog.map((entry) => <p key={entry.id}><b>{entry.id}</b> {entry.text}</p>)}
+          <button type="button" onClick={() => { setLogbookOpen(false); playerMachineRef.current.endInspection(); if (encounter.finalDecision === 'undecided') inputRef.current?.releasePointerLock(); else void inputRef.current?.requestPointerLock(); }}>CLOSE LOG</button>
+        </section>
+      )}
       {!started && (
         <section className="relay-start" role="dialog" aria-label="Begin Relay 04 shift">
           <span>STUDIO RESERVE PRODUCTION // DEAD AIR</span>
           <h1>RELAY 04</h1>
           <p>17 JULY 1998 // VESPER LINK</p>
           <p className="relay-start-copy">The radio is your only connection. The station around you is not as empty as it looks.</p>
-          <button type="button" onClick={() => void begin()} disabled={session.busy}>{session.busy ? 'ESTABLISHING LINK…' : 'BEGIN SHIFT'}</button>
+          <button type="button" onClick={() => void begin()} disabled={session.busy || !assetReady || Boolean(assetError)}>{assetError ? 'ASSET LOAD FAILED' : !assetReady ? 'LOADING STATION…' : session.busy ? 'ESTABLISHING LINK…' : 'BEGIN SHIFT'}</button>
           {(session.error || relayError) && <p className="relay-error" role="alert">{relayError ?? session.error}</p>}
+          {assetError && <p className="relay-error" role="alert">{assetError}</p>}
           <small>Click to capture the mouse. If capture is unavailable, drag to look and use arrow keys or Q to turn.</small>
         </section>
       )}
@@ -831,7 +1011,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           <label>MOUSE SENSITIVITY <input type="range" min="0.0008" max="0.005" step="0.0001" value={sensitivity} onChange={(event) => setSensitivity(Number(event.target.value))} /></label>
           <label>FIELD OF VIEW <input type="range" min="55" max="85" step="1" value={fov} onChange={(event) => setFov(Number(event.target.value))} /></label>
           <label className="relay-check"><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> REDUCED MOTION</label>
-          <label>RENDER SCALE <select value={renderScale} onChange={(event) => setRenderScale(event.target.value as typeof renderScale)}><option value="auto">AUTO</option><option value="high">HIGH</option><option value="low">LOW</option></select></label>
+          <label>GRAPHICS <select value={renderScale} onChange={(event) => setRenderScale(event.target.value as typeof renderScale)}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select></label>
           <button type="button" onClick={() => void resume()}>RESUME SHIFT</button>
           <button type="button" onClick={() => void restart()} disabled={session.busy}>RESTART SHIFT</button>
           <a href="/">RETURN TO WORKSTATION</a>

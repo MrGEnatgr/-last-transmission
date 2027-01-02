@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document describes the M2 survival scenario: a local, voice-first radio game with four independent survivors, a deterministic living-station simulation, a server-side Step 5 boundary, structured memory, relationships, outcomes, and clearly labeled mock fallbacks.
+This document describes the M2 survival scenario and the V3 Relay integration on branch `integration/v3-environment`. M2 is a local, voice-first radio game with four independent survivors, a deterministic living-station simulation, a server-side Step 5 boundary, structured memory, relationships, outcomes, and clearly labeled mock fallbacks. V3 is the new playable Relay baseline at `/?visual=relay`; the earlier M2.5 procedural greybox is retained as legacy documentation, not as the V3 baseline.
 
 ## Runtime shape
 
@@ -24,6 +24,37 @@ Updated station state -> subtitles, map, telemetry, log
 ```
 
 The browser never receives an API key. The server never trusts model output as authoritative state.
+
+## V3 integration boundary
+
+The V3 route shares the Relay URL with the earlier slice, so branch `integration/v3-environment` and the V3 reports identify the integrated baseline. The legacy M2/M2.5 documentation remains available for historical comparison.
+
+| Area | V3 contract |
+| --- | --- |
+| Route | `/?visual=relay` |
+| External assets | 32 GLBs, 746,641 triangles, 53,116,600 bytes |
+| Embedded images | 70 |
+| Provenance | 20 Tripo provenance IDs in `ASSET_REGISTRY_V3.json` |
+| Seated controls | `E` sit/stand, hold `Space` transmit, mouse look, `F` flashlight, `Escape` pause |
+| Circuit restoration | `MAIN` → `RADIO` → `HEAT` → `LIGHTS` |
+| Lighting states | normal, unstable, brownout, blackout, emergency, restored |
+| Final outcomes | `answer-vale`, `cut-carrier` |
+
+The asset inventory is recorded in [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json), and V3 captures are in [docs/screenshots/v3/](docs/screenshots/v3/). Exact missing Tripo prompts remain production handoffs in [docs/V3_ASSET_PIPELINE.md](docs/V3_ASSET_PIPELINE.md).
+
+No Tripo, fal, or StepFun credentials were present for this integration. No new asset generation or live provider calls were made, and mock mode is explicitly labeled.
+
+## Legacy M2/M2.5 boundary
+
+The default workstation, `?visual=3d`, and `?audition=1` remain documented in [README.md](README.md). The earlier Relay 04 M2.5 slice used procedural temporary art and is described by [M25_IMPLEMENTATION.md](M25_IMPLEMENTATION.md), [M25_REVIEW_REPORT.md](M25_REVIEW_REPORT.md), and [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md). Those documents do not establish V3 E2E or V3 hardware performance.
+
+V3 gameplay, demo, provider, performance, and limitation details are separated into:
+
+- [GAMEPLAY_V3.md](docs/GAMEPLAY_V3.md)
+- [STEPFUN_INTEGRATION_REPORT.md](docs/STEPFUN_INTEGRATION_REPORT.md)
+- [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md)
+- [DEMO_WALKTHROUGH_V3.md](docs/DEMO_WALKTHROUGH_V3.md)
+- [LIMITATIONS_V3.md](docs/LIMITATIONS_V3.md)
 
 ## Modules
 
@@ -76,4 +107,8 @@ Recognition can use server StepAudio ASR or the Web Speech API and always expose
 
 ## Verification
 
-Vitest covers simulation and server boundaries. Playwright covers boot, text transmission, movement, memory, and restart in a real browser. The production build must pass before delivery.
+For V3, 219 unit tests pass, typecheck and build pass, `npm audit` reports 0 vulnerabilities, and the full Chromium E2E suite passed 11/11 across V3 and legacy regression flows.
+
+The measured V3 software-WebGL result is 1.7 FPS at 1920×1080 with a 672×378 internal buffer, 257 draw calls, and 607,711 triangles. Low, Medium, and High presets exist; High bloom and grain are disabled on the software renderer. RTX 2070 60 FPS is untested. See [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md).
+
+Vitest covers simulation and server boundaries. The current Playwright result is recorded in [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md); legacy results remain documented in [M2_TEST_REPORT.md](M2_TEST_REPORT.md) and [M25_IMPLEMENTATION.md](M25_IMPLEMENTATION.md).

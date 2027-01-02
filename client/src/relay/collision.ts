@@ -14,6 +14,8 @@ export interface CollisionWorld {
   aabbs: Aabb[];
   width: number;
   depth: number;
+  minX?: number;
+  minZ?: number;
 }
 
 export function createCollisionWorld(layout: RelayLayout, shutterOpen: boolean): CollisionWorld {
@@ -21,6 +23,8 @@ export function createCollisionWorld(layout: RelayLayout, shutterOpen: boolean):
     aabbs: getCollisionAabbs(shutterOpen),
     width: layout.width,
     depth: layout.depth,
+    minX: -layout.width / 2,
+    minZ: 0,
   };
 }
 
@@ -33,7 +37,9 @@ function circleIntersectsAabb(x: number, z: number, radius: number, box: Aabb): 
 }
 
 function collides(world: CollisionWorld, x: number, z: number, radius: number): boolean {
-  if (x < radius || x > world.width - radius || z < radius || z > world.depth - radius) return true;
+  const minX = world.minX ?? 0;
+  const minZ = world.minZ ?? 0;
+  if (x < minX + radius || x > minX + world.width - radius || z < minZ + radius || z > minZ + world.depth - radius) return true;
   return world.aabbs.some((box) => circleIntersectsAabb(x, z, radius, box));
 }
 

@@ -7,7 +7,9 @@ Voice-driven psychological survival game for the StepUp Hackathon.
 
 ## What is playable
 
-This repository contains the playable M2 survival scenario and the completed M2.5 first-person psychological-horror slice:
+This repository contains the legacy M2/M2.5 survival scenario and the V3 integration on branch `integration/v3-environment`. The two baselines are documented separately below.
+
+### Legacy M2/M2.5 baseline
 
 - Atmospheric emergency communications workstation
 - Four independently playable survivors on channels 01–04
@@ -25,10 +27,26 @@ This repository contains the playable M2 survival scenario and the completed M2.
 - Four-act progression, three endings, and event-sourced incident reports
 - Development demo mode and per-session AI/audio diagnostics
 - Clean scenario restart
-- First-person Relay 04 outpost at `?visual=relay`
+- Legacy first-person Relay 04 outpost at `?visual=relay`
 - Capsule collision, pointer lock with drag/keyboard fallback, flashlight, pause, and accessibility settings
 - Physical radio workstation, local power failure, breaker restoration, and Channel 05 reveal
 - Positional radio/environmental audio, both first-encounter branches, and real-input browser coverage
+
+### V3 integration baseline
+
+V3 is the new playable Relay baseline on `integration/v3-environment`. It uses the same `/?visual=relay` route, so the branch and the V3 documentation identify the integrated version; the M2.5 documents below describe the earlier greybox baseline.
+
+- 32 external GLBs containing 746,641 triangles and 53,116,600 bytes
+- 70 embedded images and 20 Tripo provenance IDs recorded in [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json)
+- Seated controls: `E` sit/stand, hold `Space` transmit, mouse look, `F` flashlight, and `Escape` pause
+- Four circuits reset in order: `MAIN` → `RADIO` → `HEAT` → `LIGHTS`
+- Lighting states: normal, unstable, brownout, blackout, emergency, and restored
+- Two final outcomes: `answer-vale` and `cut-carrier`
+- No Tripo, fal, or StepFun credentials were present; no new asset generation or live provider calls were made, and mock mode is explicitly labeled
+- 219 unit tests pass; typecheck and build pass; `npm audit` reports 0 vulnerabilities
+- Full Chromium E2E: 11/11 passed across V3 and legacy regression flows
+
+See [GAMEPLAY_V3.md](docs/GAMEPLAY_V3.md), [STEPFUN_INTEGRATION_REPORT.md](docs/STEPFUN_INTEGRATION_REPORT.md), and [LIMITATIONS_V3.md](docs/LIMITATIONS_V3.md) for the V3 scope and open checks.
 
 ## Requirements
 
@@ -56,7 +74,7 @@ DEAD AIR is a TypeScript npm workspace with three packages:
 - `server/` — Node HTTP API, session authority, Step 5 and StepAudio adapters, rate limits, and diagnostics.
 - `client/` — React/Vite workstation, Web Audio radio stack, browser speech fallbacks, and the isolated Three.js Relay 04 route.
 
-The M2 backend remains authoritative for survivor state. Relay 04 power and encounter events are local and deterministic; the server validates relay restoration before revealing Channel 05. The default workstation, `?visual=3d`, and `?audition=1` remain available.
+The M2 backend remains authoritative for survivor state. Relay 04 power and encounter events are local and deterministic; the server validates relay restoration before revealing Channel 05. The default workstation, `?visual=3d`, and `?audition=1` remain available. On `integration/v3-environment`, `/?visual=relay` selects the V3 playable baseline; the earlier M2.5 greybox remains documented as legacy history.
 
 ## Production build
 
@@ -93,11 +111,16 @@ The key is read only by the Node server. Never prefix it with `VITE_` or place i
 
 | Control | Action |
 | --- | --- |
-| Hold `SPACE` | Open microphone and record |
-| Release `SPACE` | Transmit the recognized speech |
-| `1`–`5` | Select a radio channel |
-| Text field + `SEND` | Accessibility and demo fallback |
-| `ESC` | Close the personnel archive |
+| V3: `E` | Sit/stand at the workstation |
+| V3: hold `Space` | Hold transmit |
+| V3: mouse | Look |
+| V3: `F` | Flashlight |
+| V3: `Escape` | Pause |
+| Legacy: hold `SPACE` | Open microphone and record |
+| Legacy: release `SPACE` | Transmit the recognized speech |
+| Legacy: `1`–`5` | Select a radio channel |
+| Legacy: text field + `SEND` | Accessibility and demo fallback |
+| Legacy: `ESC` | Close the personnel archive |
 
 ## Development routes
 
@@ -119,7 +142,7 @@ Three.js benchmark overlay:
 http://localhost:5173/?visual=3d&benchmark=1
 ```
 
-First-person Relay 04 horror slice:
+V3 playable Relay baseline (`integration/v3-environment`):
 
 ```text
 http://localhost:5173/?visual=relay
@@ -131,7 +154,7 @@ Relay 04 benchmark overlay:
 http://localhost:5173/?visual=relay&benchmark=1
 ```
 
-Relay controls: `WASD` move, mouse look, `Shift` hurry, `E` interact/leave workstation, `F` flashlight, `Q` half-turn, `Tab` workstation/text fallback, `1`–`5` channels while seated, hold `Space` PTT, `Esc` pause. Pointer-lock failure falls back to drag or arrow-key look.
+V3 seated controls: `E` sit/stand, hold `Space` transmit, mouse look, `F` flashlight, and `Escape` pause. Legacy M2.5 controls and implementation notes remain in [M25_IMPLEMENTATION.md](M25_IMPLEMENTATION.md) and [PLAYER_CONTROLLER.md](PLAYER_CONTROLLER.md).
 
 Accelerated development demo:
 
@@ -170,7 +193,17 @@ Playwright uses the running dev server when available and starts one automatical
 
 ## Current development status
 
-**M2.5 is implemented and locally verified.** The final gate passed:
+**V3 integration (`integration/v3-environment`):**
+
+- 219 unit tests pass.
+- Typecheck and production build pass.
+- `npm audit` reports 0 vulnerabilities.
+- Full Chromium E2E: 11/11 passed serially across two runs (3 V3 flows + 8 regression flows).
+- Production smoke: built app served on 4173/8787 and started the Relay route with zero browser errors.
+- Software WebGL measured 1.7 FPS at 1920×1080 with a 672×378 internal buffer, 257 draw calls, and 607,711 triangles.
+- RTX 2070 60 FPS is untested. See [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md).
+
+**Legacy M2.5 verification (historical):** The earlier greybox baseline passed:
 
 - Typecheck for shared, server, and client.
 - 192 unit tests across 49 files.
@@ -178,7 +211,7 @@ Playwright uses the running dev server when available and starts one automatical
 - Dependency audit with 0 vulnerabilities.
 - All 9 Chromium end-to-end flows sequentially, including both Relay 04 encounter branches at 1920×1080 and 1366×768.
 
-M3 has not been started. Live Step 5/StepAudio calls, RTX 2070 performance, human fear/motion-comfort testing, and production GLB/glTF art replacement remain open.
+V3 live-provider calls, full E2E, target-hardware performance, and the remaining production prompts are tracked in [LIMITATIONS_V3.md](docs/LIMITATIONS_V3.md) and [STEPFUN_INTEGRATION_REPORT.md](docs/STEPFUN_INTEGRATION_REPORT.md).
 
 ## Gameplay screenshots
 
@@ -197,7 +230,25 @@ Actual captured gameplay is stored in [docs/screenshots/](docs/screenshots/).
 
 Additional M2 workstation, evacuation, voice-audition, and Three.js captures are in the same directory.
 
+### Relay 04 — V3
+
+V3 captures are stored in [docs/screenshots/v3/](docs/screenshots/v3/). The [1920×1080 contact sheet](docs/screenshots/v3/contact-1920x1080.jpg) and [1366×768 contact sheet](docs/screenshots/v3/contact-1366x768.jpg) provide an overview; [DEMO_WALKTHROUGH_V3.md](docs/DEMO_WALKTHROUGH_V3.md) links individual captures.
+
 ## Documentation
+
+### V3 integration
+
+- [GAMEPLAY_V3.md](docs/GAMEPLAY_V3.md)
+- [STEPFUN_INTEGRATION_REPORT.md](docs/STEPFUN_INTEGRATION_REPORT.md)
+- [PERFORMANCE_REPORT_V3.md](docs/PERFORMANCE_REPORT_V3.md)
+- [DEMO_WALKTHROUGH_V3.md](docs/DEMO_WALKTHROUGH_V3.md)
+- [LIMITATIONS_V3.md](docs/LIMITATIONS_V3.md)
+- [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md)
+- [V3_ASSET_PIPELINE.md](docs/V3_ASSET_PIPELINE.md)
+- [ASSET_REGISTRY_V3.json](ASSET_REGISTRY_V3.json)
+- [V3 screenshots](docs/screenshots/v3/)
+
+### Legacy M2/M2.5 documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md)
 - [AI_INTEGRATION.md](AI_INTEGRATION.md)
@@ -237,12 +288,13 @@ Additional M2 workstation, evacuation, voice-audition, and Three.js captures are
 
 ## Current limitations
 
-- Genuine Step 5 calls require a user-supplied API key and were not live-tested in this environment.
-- Genuine StepAudio ASR/TTS calls require a funded StepFun key and were not live-tested in this environment.
+- V3 had no Tripo, fal, or StepFun credentials available, so no new asset generation or live provider calls were performed; mock mode is explicitly labeled.
+- Full Chromium E2E passed 11/11; see [TEST_RESULTS_V3.md](docs/TEST_RESULTS_V3.md).
+- Software WebGL measured 1.7 FPS at 1920×1080; RTX 2070 60 FPS remains untested.
+- The exact missing Tripo prompts are handoffs in [docs/V3_ASSET_PIPELINE.md](docs/V3_ASSET_PIPELINE.md), not completed generations.
+- The original `?visual=3d` route remains an experimental greybox. The earlier `?visual=relay` M2.5 procedural baseline is legacy; V3 is the new playable baseline on `integration/v3-environment`.
 - Web Speech recognition availability varies by browser; text fallback is always present.
 - Browser speech synthesis cannot be routed through a Web Audio filter graph. The current radio treatment layers static, clicks, ducking, and per-character voice settings around speech.
 - Sessions are in memory and reset when the server restarts.
-- The original `?visual=3d` route remains an experimental greybox; `?visual=relay` is the M2.5 first-person slice.
-- Relay 04 uses procedural temporary art and has not been profiled on the target RTX 2070.
 - Browser speech fallback in Relay 04 is distance-attenuated and captioned, but not truly spatialized.
 - M2 implements the complete survival scenario but not the full M3 supernatural narrative.

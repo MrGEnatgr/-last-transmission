@@ -9,6 +9,7 @@ export interface SpeechRecognitionProvider {
   start(callbacks: RecognitionCallbacks): void;
   stop(): void;
   abort(): void;
+  whenIdle?(): Promise<void>;
 }
 
 export interface SynthesisCallbacks {

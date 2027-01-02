@@ -1,0 +1,22 @@
+{
+  "outpost": "01a2d2ba-e0e3-754f-8398-e94e0c00bcc1",
+  "bridge": "01a2d2bb-7d90-769f-894f-ddb7e57d4aa9",
+  "tower": "01a2d2bc-860d-72a1-817a-2493da4d1aa1",
+  "wall": "01a2d2bb-ce93-7dcb-a547-4102c45a75c8",
+  "locker": "01a2d2bc-fd4b-71c9-b4b2-5dac0619ec27",
+  "deck": "01a2d2bd-6c61-7dfd-a925-f955e2be93fb",
+  "duct": "01a2d2bd-cf6f-767f-bfd5-ae4e15774585",
+  "ridge": "01a2d2be-794f-73f4-aee8-0d7bc8b67721",
+  "desk": "01a2d2be-c19a-7ea1-b9a2-3fd7f6faf899",
+  "chair": "01a2d2bf-731c-74ba-bb63-ffaf7e2e7fb9",
+  "archive": "01a2d2c0-4960-7bfc-88b3-c9377b3d55e9",
+  "bulletin": "01a2d2c0-87d1-74c4-a65e-edd1c891d049",
+  "hatch": "01a2d2c1-8003-78d3-881b-ef3d4434b348",
+  "torch": "01a2d2c1-9c7b-7a93-af41-181623ae6b21",
+  "tasklamp": "01a2d2c1-c47a-7207-81cd-a97f175f2bb3",
+  "keycase": "01a2d2c3-0b0f-7b39-85bf-abd4a66911a8",
+  "ledger": "01a2d2c3-1c51-7a5f-a3ec-2aea2bd9123e",
+  "sconce": "01a2d2c3-4752-7a03-bbef-b5a23f959057",
+  "fusebox": "01a2d2c4-872a-7ae2-8f31-3cc62943bcb6",
+  "porthole": "01a2d2c4-8420-79cd-b426-9ba26cd9cc36"
+}

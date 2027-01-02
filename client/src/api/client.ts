@@ -46,10 +46,11 @@ export async function restartSession(sessionId: string): Promise<PublicGameState
   return payload.state;
 }
 
-export async function applyRelayEvent(sessionId: string, event: RelayEvent): Promise<PublicGameState> {
+export async function applyRelayEvent(sessionId: string, event: RelayEvent, signal?: AbortSignal): Promise<PublicGameState> {
   const payload = await request<{ state: PublicGameState }>(`/api/session/${sessionId}/relay-event`, {
     method: 'POST',
     body: JSON.stringify(event),
+    signal,
   });
   return payload.state;
 }

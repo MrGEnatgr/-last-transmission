@@ -12,6 +12,9 @@ export interface LightingRigLights {
 interface LightTarget {
   light: THREE.Light;
   normal: number;
+  unstable: number;
+  brownout: number;
+  blackout: number;
   failed: number;
   emergency: number;
   restored: number;
@@ -27,11 +30,11 @@ export class LightingRig {
   constructor(lights: LightingRigLights) {
     const expand = (value: THREE.Light | THREE.Light[]) => Array.isArray(value) ? value : [value];
     this.targets = [
-      ...expand(lights.overhead).map((light) => ({ light, normal: 16, failed: 0, emergency: 0, restored: 18, delay: 0 })),
-      ...expand(lights.desk).map((light) => ({ light, normal: 14, failed: 0, emergency: 0, restored: 15, delay: 0.8 })),
-      ...expand(lights.emergency).map((light) => ({ light, normal: 0, failed: 5, emergency: 7, restored: 0, delay: 0 })),
-      ...expand(lights.bunk).map((light) => ({ light, normal: 0, failed: 0, emergency: 0, restored: 9, delay: 1.8 })),
-      ...expand(lights.exterior).map((light) => ({ light, normal: 0.65, failed: 0.8, emergency: 0.7, restored: 0.65, delay: 0 })),
+      ...expand(lights.overhead).map((light) => ({ light, normal: 16, unstable: 11, brownout: 4, blackout: 0, failed: 0, emergency: 0, restored: 18, delay: 0 })),
+      ...expand(lights.desk).map((light) => ({ light, normal: 14, unstable: 10, brownout: 5, blackout: 0, failed: 0, emergency: 0, restored: 15, delay: 0.8 })),
+      ...expand(lights.emergency).map((light) => ({ light, normal: 0, unstable: 0, brownout: 0, blackout: 2, failed: 5, emergency: 7, restored: 0, delay: 0 })),
+      ...expand(lights.bunk).map((light) => ({ light, normal: 0, unstable: 0, brownout: 0, blackout: 0, failed: 0, emergency: 0, restored: 9, delay: 1.8 })),
+      ...expand(lights.exterior).map((light) => ({ light, normal: 0.65, unstable: 0.7, brownout: 0.75, blackout: 0.8, failed: 0.8, emergency: 0.7, restored: 0.65, delay: 0 })),
     ];
   }
 

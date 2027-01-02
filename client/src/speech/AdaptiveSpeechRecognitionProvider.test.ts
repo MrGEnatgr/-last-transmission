@@ -70,6 +70,33 @@ describe('AdaptiveSpeechRecognitionProvider', () => {
     await vi.waitFor(() => expect(browser.starts).toBe(1));
   });
 
+  it('uses server recognition after diagnostics fail when browser recognition is unsupported', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    const server = new FakeProvider();
+    const browser = new FakeProvider();
+    vi.spyOn(browser, 'isSupported').mockReturnValue(false);
+    const provider = new AdaptiveSpeechRecognitionProvider(server, browser);
+
+    provider.start({ onTranscript: vi.fn(), onError: vi.fn(), onEnd: vi.fn() });
+    await vi.waitFor(() => expect(server.starts).toBe(1));
+    expect(browser.starts).toBe(0);
+  });
+
+  it('reports unsupported after diagnostics fail when neither recognizer is supported', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    const server = new FakeProvider();
+    const browser = new FakeProvider();
+    vi.spyOn(server, 'isSupported').mockReturnValue(false);
+    vi.spyOn(browser, 'isSupported').mockReturnValue(false);
+    const onError = vi.fn();
+    const provider = new AdaptiveSpeechRecognitionProvider(server, browser);
+
+    provider.start({ onTranscript: vi.fn(), onError, onEnd: vi.fn() });
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(server.starts).toBe(0);
+    expect(browser.starts).toBe(0);
+  });
+
   it('stops a recognition session that starts after SPACE release', async () => {
     const deferred: { resolve?: (response: Response) => void } = {};
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { deferred.resolve = resolve; })));

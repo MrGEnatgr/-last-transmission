@@ -1,0 +1,1810 @@
+{
+  "schemaVersion": 1,
+  "project": "DEAD AIR Relay V3",
+  "assetDirectory": "client/public/assets/relay-v3",
+  "provenanceFile": "client/public/assets/relay-v3/provenance.json",
+  "units": "meters",
+  "generatedBy": "scripts/generate-v3-asset-registry.mjs",
+  "assetCount": 32,
+  "totals": {
+    "byteSize": 53116600,
+    "triangles": 746641,
+    "embeddedImages": 70
+  },
+  "assets": [
+    {
+      "filename": "Relay04-Breaker.glb",
+      "byteSize": 1666264,
+      "sha256": "28a93d346f7dee98b98ae8d5f98cf725267e63670b9d451343b44f2147e9880e",
+      "counts": {
+        "nodes": 10,
+        "meshes": 10,
+        "materials": 11
+      },
+      "triangles": 31448,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Frame"
+        },
+        {
+          "index": 1,
+          "name": "Lamp_MAIN"
+        },
+        {
+          "index": 2,
+          "name": "Switch_MAIN"
+        },
+        {
+          "index": 3,
+          "name": "Lamp_LIGHTS"
+        },
+        {
+          "index": 4,
+          "name": "Switch_LIGHTS"
+        },
+        {
+          "index": 5,
+          "name": "Lamp_RADIO"
+        },
+        {
+          "index": 6,
+          "name": "Switch_RADIO"
+        },
+        {
+          "index": 7,
+          "name": "Lamp_HEAT"
+        },
+        {
+          "index": 8,
+          "name": "Switch_HEAT"
+        },
+        {
+          "index": 9,
+          "name": "Cover"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Breaker cabinet shell, switches, and indicator lamps."
+    },
+    {
+      "filename": "Relay04-Bulkhead.glb",
+      "byteSize": 2166248,
+      "sha256": "19f47da77301e8d1b96f395476321c8707ecbfc90b38df56babef6b7e1a7aece",
+      "counts": {
+        "nodes": 2,
+        "meshes": 2,
+        "materials": 6
+      },
+      "triangles": 38450,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Frame"
+        },
+        {
+          "index": 1,
+          "name": "Lens"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Emergency bulkhead housing and lens; hidden when the sconce skin is installed."
+    },
+    {
+      "filename": "Relay04-CRT.glb",
+      "byteSize": 5938564,
+      "sha256": "9a19be6ffdb3a029466d5ad99f99e16fb28793f3cc96b8680a19252a77335ba5",
+      "counts": {
+        "nodes": 2,
+        "meshes": 2,
+        "materials": 2
+      },
+      "triangles": 24918,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d031-d128-73ff-a4e0-bd313c729708",
+          "sourceType": "bufferView",
+          "byteLength": 4034551,
+          "mimeType": "image/png",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d031-d128-73ff-a4e0-bd313c729708",
+          "sourceType": "bufferView",
+          "byteLength": 463656,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d031-d128-73ff-a4e0-bd313c729708",
+          "sourceType": "bufferView",
+          "byteLength": 395389,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "cabinet"
+        },
+        {
+          "index": 1,
+          "name": "screen"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "CRT workstation display cabinet and replaceable screen plane."
+    },
+    {
+      "filename": "Relay04-Door.glb",
+      "byteSize": 2154288,
+      "sha256": "18f86537b8fb056619902f5f06dc9e06039528adc376a803010cfac9337fca07",
+      "counts": {
+        "nodes": 6,
+        "meshes": 6,
+        "materials": 8
+      },
+      "triangles": 38085,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Frame"
+        },
+        {
+          "index": 1,
+          "name": "LowerBolt"
+        },
+        {
+          "index": 2,
+          "name": "Pane"
+        },
+        {
+          "index": 3,
+          "name": "UpperBolt"
+        },
+        {
+          "index": 4,
+          "name": "Wheel"
+        },
+        {
+          "index": 5,
+          "name": "Leaf"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Airlock frame and animated shutter leaf."
+    },
+    {
+      "filename": "Relay04-Exterior.glb",
+      "byteSize": 1931948,
+      "sha256": "336791d4859695dd6c301172f15674db65fc6c312247b1d9eac131985886f6a1",
+      "counts": {
+        "nodes": 5,
+        "meshes": 5,
+        "materials": 6
+      },
+      "triangles": 27392,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Mast"
+        },
+        {
+          "index": 1,
+          "name": "Beacon"
+        },
+        {
+          "index": 2,
+          "name": "Outpost"
+        },
+        {
+          "index": 3,
+          "name": "CabinGlow"
+        },
+        {
+          "index": 4,
+          "name": "Terrain"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Exterior beacon, mast, terrain, and distant station shell."
+    },
+    {
+      "filename": "Relay04-Flashlight.glb",
+      "byteSize": 1903096,
+      "sha256": "5718cfcd942301f57eb47f4ea6d3ca3f58af99342a84998de6dd9e3e6c33c256",
+      "counts": {
+        "nodes": 6,
+        "meshes": 6,
+        "materials": 12
+      },
+      "triangles": 32137,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Barrel"
+        },
+        {
+          "index": 1,
+          "name": "Emitter"
+        },
+        {
+          "index": 2,
+          "name": "Slider"
+        },
+        {
+          "index": 3,
+          "name": "Cap"
+        },
+        {
+          "index": 4,
+          "name": "Cell0"
+        },
+        {
+          "index": 5,
+          "name": "Cell1"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Player-carried flashlight body, emitter, slider, cap, and cells."
+    },
+    {
+      "filename": "Relay04-Keyboard.glb",
+      "byteSize": 1370768,
+      "sha256": "7c80c0ef1918e30876408f2f616ee45d11e27be399f8e535a052126d847f28f9",
+      "counts": {
+        "nodes": 85,
+        "meshes": 85,
+        "materials": 7
+      },
+      "triangles": 21160,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Housing"
+        },
+        {
+          "index": 1,
+          "name": "Key_Escape"
+        },
+        {
+          "index": 2,
+          "name": "Key_F1"
+        },
+        {
+          "index": 3,
+          "name": "Key_F2"
+        },
+        {
+          "index": 4,
+          "name": "Key_F3"
+        },
+        {
+          "index": 5,
+          "name": "Key_F4"
+        },
+        {
+          "index": 6,
+          "name": "Key_F5"
+        },
+        {
+          "index": 7,
+          "name": "Key_F6"
+        },
+        {
+          "index": 8,
+          "name": "Key_F7"
+        },
+        {
+          "index": 9,
+          "name": "Key_F8"
+        },
+        {
+          "index": 10,
+          "name": "Key_F9"
+        },
+        {
+          "index": 11,
+          "name": "Key_F10"
+        },
+        {
+          "index": 12,
+          "name": "Key_F11"
+        },
+        {
+          "index": 13,
+          "name": "Key_F12"
+        },
+        {
+          "index": 14,
+          "name": "Key_PrintScreen"
+        },
+        {
+          "index": 15,
+          "name": "Key_ScrollLock"
+        },
+        {
+          "index": 16,
+          "name": "Key_Pause"
+        },
+        {
+          "index": 17,
+          "name": "Key_Backquote"
+        },
+        {
+          "index": 18,
+          "name": "Key_Digit1"
+        },
+        {
+          "index": 19,
+          "name": "Key_Digit2"
+        },
+        {
+          "index": 20,
+          "name": "Key_Digit3"
+        },
+        {
+          "index": 21,
+          "name": "Key_Digit4"
+        },
+        {
+          "index": 22,
+          "name": "Key_Digit5"
+        },
+        {
+          "index": 23,
+          "name": "Key_Digit6"
+        },
+        {
+          "index": 24,
+          "name": "Key_Digit7"
+        },
+        {
+          "index": 25,
+          "name": "Key_Digit8"
+        },
+        {
+          "index": 26,
+          "name": "Key_Digit9"
+        },
+        {
+          "index": 27,
+          "name": "Key_Digit0"
+        },
+        {
+          "index": 28,
+          "name": "Key_Minus"
+        },
+        {
+          "index": 29,
+          "name": "Key_Equal"
+        },
+        {
+          "index": 30,
+          "name": "Key_Backspace"
+        },
+        {
+          "index": 31,
+          "name": "Key_Insert"
+        },
+        {
+          "index": 32,
+          "name": "Key_Home"
+        },
+        {
+          "index": 33,
+          "name": "Key_PageUp"
+        },
+        {
+          "index": 34,
+          "name": "Key_Tab"
+        },
+        {
+          "index": 35,
+          "name": "Key_KeyQ"
+        },
+        {
+          "index": 36,
+          "name": "Key_KeyW"
+        },
+        {
+          "index": 37,
+          "name": "Key_KeyE"
+        },
+        {
+          "index": 38,
+          "name": "Key_KeyR"
+        },
+        {
+          "index": 39,
+          "name": "Key_KeyT"
+        },
+        {
+          "index": 40,
+          "name": "Key_KeyY"
+        },
+        {
+          "index": 41,
+          "name": "Key_KeyU"
+        },
+        {
+          "index": 42,
+          "name": "Key_KeyI"
+        },
+        {
+          "index": 43,
+          "name": "Key_KeyO"
+        },
+        {
+          "index": 44,
+          "name": "Key_KeyP"
+        },
+        {
+          "index": 45,
+          "name": "Key_BracketLeft"
+        },
+        {
+          "index": 46,
+          "name": "Key_BracketRight"
+        },
+        {
+          "index": 47,
+          "name": "Key_Backslash"
+        },
+        {
+          "index": 48,
+          "name": "Key_Delete"
+        },
+        {
+          "index": 49,
+          "name": "Key_End"
+        },
+        {
+          "index": 50,
+          "name": "Key_PageDown"
+        },
+        {
+          "index": 51,
+          "name": "Key_CapsLock"
+        },
+        {
+          "index": 52,
+          "name": "Key_KeyA"
+        },
+        {
+          "index": 53,
+          "name": "Key_KeyS"
+        },
+        {
+          "index": 54,
+          "name": "Key_KeyD"
+        },
+        {
+          "index": 55,
+          "name": "Key_KeyF"
+        },
+        {
+          "index": 56,
+          "name": "Key_KeyG"
+        },
+        {
+          "index": 57,
+          "name": "Key_KeyH"
+        },
+        {
+          "index": 58,
+          "name": "Key_KeyJ"
+        },
+        {
+          "index": 59,
+          "name": "Key_KeyK"
+        },
+        {
+          "index": 60,
+          "name": "Key_KeyL"
+        },
+        {
+          "index": 61,
+          "name": "Key_Semicolon"
+        },
+        {
+          "index": 62,
+          "name": "Key_Quote"
+        },
+        {
+          "index": 63,
+          "name": "Key_Enter"
+        },
+        {
+          "index": 64,
+          "name": "Key_ShiftLeft"
+        },
+        {
+          "index": 65,
+          "name": "Key_KeyZ"
+        },
+        {
+          "index": 66,
+          "name": "Key_KeyX"
+        },
+        {
+          "index": 67,
+          "name": "Key_KeyC"
+        },
+        {
+          "index": 68,
+          "name": "Key_KeyV"
+        },
+        {
+          "index": 69,
+          "name": "Key_KeyB"
+        },
+        {
+          "index": 70,
+          "name": "Key_KeyN"
+        },
+        {
+          "index": 71,
+          "name": "Key_KeyM"
+        },
+        {
+          "index": 72,
+          "name": "Key_Comma"
+        },
+        {
+          "index": 73,
+          "name": "Key_Period"
+        },
+        {
+          "index": 74,
+          "name": "Key_Slash"
+        },
+        {
+          "index": 75,
+          "name": "Key_ShiftRight"
+        },
+        {
+          "index": 76,
+          "name": "Key_ArrowUp"
+        },
+        {
+          "index": 77,
+          "name": "Key_ControlLeft"
+        },
+        {
+          "index": 78,
+          "name": "Key_AltLeft"
+        },
+        {
+          "index": 79,
+          "name": "Key_Space"
+        },
+        {
+          "index": 80,
+          "name": "Key_AltRight"
+        },
+        {
+          "index": 81,
+          "name": "Key_ControlRight"
+        },
+        {
+          "index": 82,
+          "name": "Key_ArrowLeft"
+        },
+        {
+          "index": 83,
+          "name": "Key_ArrowDown"
+        },
+        {
+          "index": 84,
+          "name": "Key_ArrowRight"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Workstation keyboard housing and individually named keys."
+    },
+    {
+      "filename": "Relay04-Lamp.glb",
+      "byteSize": 1178536,
+      "sha256": "516870205a1c9663a65e4dc5cb64cf719a494911ff865f33fab1d594dd42f3dd",
+      "counts": {
+        "nodes": 5,
+        "meshes": 5,
+        "materials": 9
+      },
+      "triangles": 21952,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "shade"
+        },
+        {
+          "index": 1,
+          "name": "elbow"
+        },
+        {
+          "index": 2,
+          "name": "shoulder"
+        },
+        {
+          "index": 3,
+          "name": "switch"
+        },
+        {
+          "index": 4,
+          "name": "base"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Desk lamp; hidden when the tasklamp skin is installed."
+    },
+    {
+      "filename": "Relay04-Logbook.glb",
+      "byteSize": 2839264,
+      "sha256": "ddcd644b425fb1ebbd758d41d759611f2a7300390278f0424b5698bd39f6c596",
+      "counts": {
+        "nodes": 2,
+        "meshes": 2,
+        "materials": 6
+      },
+      "triangles": 4148,
+      "images": [
+        {
+          "index": 0,
+          "name": "ledger",
+          "sourceType": "bufferView",
+          "byteLength": 2620757,
+          "mimeType": "image/png",
+          "width": 2048,
+          "height": 1434
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Binding"
+        },
+        {
+          "index": 1,
+          "name": "Pages"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Operator logbook binding and pages; hidden when the ledger skin is installed."
+    },
+    {
+      "filename": "Relay04-Mic.glb",
+      "byteSize": 4338560,
+      "sha256": "2389a63e50cae141d23b9ef6a57f8bed0027944f3ffaa783c38fe1938b072203",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 15972,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d02d-bd6b-744a-bbb7-1d1b7ea884ed",
+          "sourceType": "bufferView",
+          "byteLength": 2890132,
+          "mimeType": "image/png",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d02d-bd6b-744a-bbb7-1d1b7ea884ed",
+          "sourceType": "bufferView",
+          "byteLength": 528038,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d02d-bd6b-744a-bbb7-1d1b7ea884ed",
+          "sourceType": "bufferView",
+          "byteLength": 358385,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "ptt-microphone"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Push-to-talk microphone."
+    },
+    {
+      "filename": "Relay04-Radio.glb",
+      "byteSize": 6064152,
+      "sha256": "6586e0cdc54940ba3104d7e266a4183110e72c2aab867cef0d9d19df46e77f71",
+      "counts": {
+        "nodes": 10,
+        "meshes": 10,
+        "materials": 7
+      },
+      "triangles": 34557,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d045-4d1b-79f3-9c40-011f0d6529be",
+          "sourceType": "bufferView",
+          "byteLength": 3384272,
+          "mimeType": "image/png",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d045-4d1b-79f3-9c40-011f0d6529be",
+          "sourceType": "bufferView",
+          "byteLength": 458793,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d045-4d1b-79f3-9c40-011f0d6529be",
+          "sourceType": "bufferView",
+          "byteLength": 390887,
+          "mimeType": "image/jpeg",
+          "width": 2048,
+          "height": 2048
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "cabinet"
+        },
+        {
+          "index": 1,
+          "name": "faceplate"
+        },
+        {
+          "index": 2,
+          "name": "display"
+        },
+        {
+          "index": 3,
+          "name": "channel-1"
+        },
+        {
+          "index": 4,
+          "name": "channel-2"
+        },
+        {
+          "index": 5,
+          "name": "channel-3"
+        },
+        {
+          "index": 6,
+          "name": "channel-4"
+        },
+        {
+          "index": 7,
+          "name": "channel-5"
+        },
+        {
+          "index": 8,
+          "name": "ptt-key"
+        },
+        {
+          "index": 9,
+          "name": "frequency-dial"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Five-channel HF radio transceiver and replaceable frequency display."
+    },
+    {
+      "filename": "Relay04-Window.glb",
+      "byteSize": 1058424,
+      "sha256": "71c7da5c5b58d7c2071a3bad39b3f6ad3f1cac8a378e67a766f2e48cf455752c",
+      "counts": {
+        "nodes": 3,
+        "meshes": 3,
+        "materials": 7
+      },
+      "triangles": 17530,
+      "images": [],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "Frame"
+        },
+        {
+          "index": 1,
+          "name": "Glass"
+        },
+        {
+          "index": 2,
+          "name": "Rime"
+        }
+      ],
+      "provenanceModelId": null,
+      "usage": "Window frame, glass, and rime skin."
+    },
+    {
+      "filename": "Relay04-archive.glb",
+      "byteSize": 1317960,
+      "sha256": "ac51cb49de5ac7eff754a57866531d07e135c2a99a065dc2b9d25cb08858b73e",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25499,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2be-aca2-7151-9cd3-056d4f367a6c",
+          "sourceType": "bufferView",
+          "byteLength": 36421,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2be-aca2-7151-9cd3-056d4f367a6c",
+          "sourceType": "bufferView",
+          "byteLength": 115029,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2be-aca2-7151-9cd3-056d4f367a6c",
+          "sourceType": "bufferView",
+          "byteLength": 105737,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2be-aca2-7151-9cd3-056d4f367a6c"
+        }
+      ],
+      "provenanceModelId": "01a2d2c0-4960-7bfc-88b3-c9377b3d55e9",
+      "usage": "Storage cabinet skin on the east wall."
+    },
+    {
+      "filename": "Relay04-bridge.glb",
+      "byteSize": 1334888,
+      "sha256": "c6c57d7438889510b5796d7605ad0e3d5662d183d3c93654adfa86fe7483a93a",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2ba-4358-7e98-a785-5173185d9b5b",
+          "sourceType": "bufferView",
+          "byteLength": 61541,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2ba-4358-7e98-a785-5173185d9b5b",
+          "sourceType": "bufferView",
+          "byteLength": 138490,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2ba-4358-7e98-a785-5173185d9b5b",
+          "sourceType": "bufferView",
+          "byteLength": 126466,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2ba-4358-7e98-a785-5173185d9b5b"
+        }
+      ],
+      "provenanceModelId": "01a2d2bb-7d90-769f-894f-ddb7e57d4aa9",
+      "usage": "Illuminated exterior service bridge."
+    },
+    {
+      "filename": "Relay04-bulletin.glb",
+      "byteSize": 1220420,
+      "sha256": "cea6878c7a47d5c5228c07784ab7df3de3597b2084ae1b83c733691591246198",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2be-fcd6-7200-86e1-22bfb8cb2df8",
+          "sourceType": "bufferView",
+          "byteLength": 80363,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2be-fcd6-7200-86e1-22bfb8cb2df8",
+          "sourceType": "bufferView",
+          "byteLength": 141320,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2be-fcd6-7200-86e1-22bfb8cb2df8",
+          "sourceType": "bufferView",
+          "byteLength": 69295,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2be-fcd6-7200-86e1-22bfb8cb2df8"
+        }
+      ],
+      "provenanceModelId": "01a2d2c0-87d1-74c4-a65e-edd1c891d049",
+      "usage": "Wall-mounted bulletin board in the communications room."
+    },
+    {
+      "filename": "Relay04-chair.glb",
+      "byteSize": 1048168,
+      "sha256": "ff08b0fd500104ba3fc8844c6f615ed2d15c2f2f686fa742a3c8a685f450704f",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25499,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2be-3984-70cc-8c2f-a81700e4d0ce",
+          "sourceType": "bufferView",
+          "byteLength": 49507,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2be-3984-70cc-8c2f-a81700e4d0ce",
+          "sourceType": "bufferView",
+          "byteLength": 97405,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2be-3984-70cc-8c2f-a81700e4d0ce",
+          "sourceType": "bufferView",
+          "byteLength": 68879,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2be-3984-70cc-8c2f-a81700e4d0ce"
+        }
+      ],
+      "provenanceModelId": "01a2d2bf-731c-74ba-bb63-ffaf7e2e7fb9",
+      "usage": "Chair beside the communications desk."
+    },
+    {
+      "filename": "Relay04-desk.glb",
+      "byteSize": 1077768,
+      "sha256": "c53448d596aa78d1ce06c3a574629bc47f9b7ebe8c517a0cb612e50d81487f96",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2bd-9b60-7ccc-a6e2-3cc17a109936",
+          "sourceType": "bufferView",
+          "byteLength": 59520,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2bd-9b60-7ccc-a6e2-3cc17a109936",
+          "sourceType": "bufferView",
+          "byteLength": 86055,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2bd-9b60-7ccc-a6e2-3cc17a109936",
+          "sourceType": "bufferView",
+          "byteLength": 55011,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2bd-9b60-7ccc-a6e2-3cc17a109936"
+        }
+      ],
+      "provenanceModelId": "01a2d2be-c19a-7ea1-b9a2-3fd7f6faf899",
+      "usage": "Communications workstation desktop."
+    },
+    {
+      "filename": "Relay04-duct.glb",
+      "byteSize": 561872,
+      "sha256": "6a06de01bf6d68d6c686bbfc5b15dfaedab234f8cf814e8787bccb445f1ebff0",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 6000,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2bc-b87c-7d3f-a1f0-b1c3cddc130e",
+          "sourceType": "bufferView",
+          "byteLength": 79643,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2bc-b87c-7d3f-a1f0-b1c3cddc130e",
+          "sourceType": "bufferView",
+          "byteLength": 121958,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2bc-b87c-7d3f-a1f0-b1c3cddc130e",
+          "sourceType": "bufferView",
+          "byteLength": 94180,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2bc-b87c-7d3f-a1f0-b1c3cddc130e"
+        }
+      ],
+      "provenanceModelId": "01a2d2bd-cf6f-767f-bfd5-ae4e15774585",
+      "usage": "Overhead ventilation duct sections."
+    },
+    {
+      "filename": "Relay04-fusebox.glb",
+      "byteSize": 874484,
+      "sha256": "041a10c4ba835044dd1bd117663f7ec84528bd294ae8547c13ebf9fde3feef4e",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25499,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c3-387f-7a24-8cf2-8d61ee85cf46",
+          "sourceType": "bufferView",
+          "byteLength": 55209,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c3-387f-7a24-8cf2-8d61ee85cf46",
+          "sourceType": "bufferView",
+          "byteLength": 60308,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c3-387f-7a24-8cf2-8d61ee85cf46",
+          "sourceType": "bufferView",
+          "byteLength": 55586,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c3-387f-7a24-8cf2-8d61ee85cf46"
+        }
+      ],
+      "provenanceModelId": "01a2d2c4-872a-7ae2-8f31-3cc62943bcb6",
+      "usage": "Replacement breaker cover skin with dynamic reset-order label."
+    },
+    {
+      "filename": "Relay04-hatch.glb",
+      "byteSize": 1095736,
+      "sha256": "11e5f6e4035ecb56e57af650db103a93781e648f38fc4f17ed8da173d7152b4d",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25498,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c0-880b-7f28-945d-72ba981981b4",
+          "sourceType": "bufferView",
+          "byteLength": 152408,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c0-880b-7f28-945d-72ba981981b4",
+          "sourceType": "bufferView",
+          "byteLength": 137124,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c0-880b-7f28-945d-72ba981981b4",
+          "sourceType": "bufferView",
+          "byteLength": 92363,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c0-880b-7f28-945d-72ba981981b4"
+        }
+      ],
+      "provenanceModelId": "01a2d2c1-8003-78d3-881b-ef3d4434b348",
+      "usage": "Replacement airlock hatch skin."
+    },
+    {
+      "filename": "Relay04-keycase.glb",
+      "byteSize": 1060708,
+      "sha256": "ab954ee72c888a887bff96304cb26e444a7f2abf8bbc6305890e690a7262835d",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c1-b684-7d95-afe1-51ebe37d4378",
+          "sourceType": "bufferView",
+          "byteLength": 81000,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c1-b684-7d95-afe1-51ebe37d4378",
+          "sourceType": "bufferView",
+          "byteLength": 93136,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c1-b684-7d95-afe1-51ebe37d4378",
+          "sourceType": "bufferView",
+          "byteLength": 31696,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c1-b684-7d95-afe1-51ebe37d4378"
+        }
+      ],
+      "provenanceModelId": "01a2d2c3-0b0f-7b39-85bf-abd4a66911a8",
+      "usage": "Replacement keyboard keycap skin."
+    },
+    {
+      "filename": "Relay04-ledger.glb",
+      "byteSize": 1043732,
+      "sha256": "edf244e6723b189456da63a6515887985e16508960d5ea7013d819eb792afbc0",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25499,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c1-bb91-7e3b-aaef-ba34a8a58c2b",
+          "sourceType": "bufferView",
+          "byteLength": 57517,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c1-bb91-7e3b-aaef-ba34a8a58c2b",
+          "sourceType": "bufferView",
+          "byteLength": 104100,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c1-bb91-7e3b-aaef-ba34a8a58c2b",
+          "sourceType": "bufferView",
+          "byteLength": 37068,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c1-bb91-7e3b-aaef-ba34a8a58c2b"
+        }
+      ],
+      "provenanceModelId": "01a2d2c3-1c51-7a5f-a3ec-2aea2bd9123e",
+      "usage": "Replacement operator logbook skin."
+    },
+    {
+      "filename": "Relay04-locker.glb",
+      "byteSize": 1009804,
+      "sha256": "5b193480788145b59399055c5b60e9d8342dce3818102e214aff475c39b62ece",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2bb-b0c8-786c-877d-564c2bfff705",
+          "sourceType": "bufferView",
+          "byteLength": 59179,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2bb-b0c8-786c-877d-564c2bfff705",
+          "sourceType": "bufferView",
+          "byteLength": 90083,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2bb-b0c8-786c-877d-564c2bfff705",
+          "sourceType": "bufferView",
+          "byteLength": 61026,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2bb-b0c8-786c-877d-564c2bfff705"
+        }
+      ],
+      "provenanceModelId": "01a2d2bc-fd4b-71c9-b4b2-5dac0619ec27",
+      "usage": "Equipment locker on the west wall."
+    },
+    {
+      "filename": "Relay04-outpost.glb",
+      "byteSize": 1356008,
+      "sha256": "5e1b6b4a8e80d35b2f588cc33956d17743db374858f6c1e40925cbda2f3cb9bd",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2b9-92e6-7b1a-9373-670a6c871c8a",
+          "sourceType": "bufferView",
+          "byteLength": 57643,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2b9-92e6-7b1a-9373-670a6c871c8a",
+          "sourceType": "bufferView",
+          "byteLength": 164331,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2b9-92e6-7b1a-9373-670a6c871c8a",
+          "sourceType": "bufferView",
+          "byteLength": 109741,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2b9-92e6-7b1a-9373-670a6c871c8a"
+        }
+      ],
+      "provenanceModelId": "01a2d2ba-e0e3-754f-8398-e94e0c00bcc1",
+      "usage": "Distant exterior relay outpost."
+    },
+    {
+      "filename": "Relay04-plate.glb",
+      "byteSize": 407952,
+      "sha256": "e637162a276183fe03dc346d5507d795b4cc67b3cd91bfa179ae550d5a788666",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 2200,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2bb-fdd1-7405-97ca-f8a931e40a66",
+          "sourceType": "bufferView",
+          "byteLength": 73420,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2bb-fdd1-7405-97ca-f8a931e40a66",
+          "sourceType": "bufferView",
+          "byteLength": 90060,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2bb-fdd1-7405-97ca-f8a931e40a66",
+          "sourceType": "bufferView",
+          "byteLength": 111005,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2bb-fdd1-7405-97ca-f8a931e40a66"
+        }
+      ],
+      "provenanceModelId": "01a2d2bd-6c61-7dfd-a925-f955e2be93fb",
+      "usage": "Modular floor plates."
+    },
+    {
+      "filename": "Relay04-porthole.glb",
+      "byteSize": 1277100,
+      "sha256": "5ae631deafd225deecd7f117534d3c312803b4f159ea68d83648209451701bf3",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c3-3d08-7c4c-87ac-90a73ae6aa33",
+          "sourceType": "bufferView",
+          "byteLength": 125072,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c3-3d08-7c4c-87ac-90a73ae6aa33",
+          "sourceType": "bufferView",
+          "byteLength": 152947,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c3-3d08-7c4c-87ac-90a73ae6aa33",
+          "sourceType": "bufferView",
+          "byteLength": 116246,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c3-3d08-7c4c-87ac-90a73ae6aa33"
+        }
+      ],
+      "provenanceModelId": "01a2d2c4-8420-79cd-b426-9ba26cd9cc36",
+      "usage": "Replacement frosted window skin."
+    },
+    {
+      "filename": "Relay04-ridge.glb",
+      "byteSize": 696664,
+      "sha256": "e08941b93e07f066d54f95aebdad036d56bf15380e830895ec27f97a571dfd29",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 12999,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2bd-393f-70d7-839b-5ecd53e0d5c6",
+          "sourceType": "bufferView",
+          "byteLength": 109905,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2bd-393f-70d7-839b-5ecd53e0d5c6",
+          "sourceType": "bufferView",
+          "byteLength": 128047,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2bd-393f-70d7-839b-5ecd53e0d5c6",
+          "sourceType": "bufferView",
+          "byteLength": 38167,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2bd-393f-70d7-839b-5ecd53e0d5c6"
+        }
+      ],
+      "provenanceModelId": "01a2d2be-794f-73f4-aee8-0d7bc8b67721",
+      "usage": "Distant exterior terrain ridges."
+    },
+    {
+      "filename": "Relay04-sconce.glb",
+      "byteSize": 1132260,
+      "sha256": "f4a03bcbd7b7af4f9e191f9eb5d1ab4b5befba07dad011cbcf09374ace88307d",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c2-088b-75dc-bd39-878448728bb3",
+          "sourceType": "bufferView",
+          "byteLength": 60451,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c2-088b-75dc-bd39-878448728bb3",
+          "sourceType": "bufferView",
+          "byteLength": 104505,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c2-088b-75dc-bd39-878448728bb3",
+          "sourceType": "bufferView",
+          "byteLength": 121448,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c2-088b-75dc-bd39-878448728bb3"
+        }
+      ],
+      "provenanceModelId": "01a2d2c3-4752-7a03-bbef-b5a23f959057",
+      "usage": "Replacement emergency wall sconce skin."
+    },
+    {
+      "filename": "Relay04-tasklamp.glb",
+      "byteSize": 914588,
+      "sha256": "da7abafcc606865456ae997d57a7378a9765143f02838e965a4a41f462eac6eb",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25499,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c0-bcea-7561-91e2-048150d5a327",
+          "sourceType": "bufferView",
+          "byteLength": 65024,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c0-bcea-7561-91e2-048150d5a327",
+          "sourceType": "bufferView",
+          "byteLength": 99033,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c0-bcea-7561-91e2-048150d5a327",
+          "sourceType": "bufferView",
+          "byteLength": 60044,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c0-bcea-7561-91e2-048150d5a327"
+        }
+      ],
+      "provenanceModelId": "01a2d2c1-c47a-7207-81cd-a97f175f2bb3",
+      "usage": "Replacement industrial desk lamp skin."
+    },
+    {
+      "filename": "Relay04-torch.glb",
+      "byteSize": 1094700,
+      "sha256": "14c56119b0de81dfadc6d12786c827d206dea4e4bcb873b881770c9334d55976",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2c0-8abf-7d26-abf2-d54165236dbf",
+          "sourceType": "bufferView",
+          "byteLength": 51035,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2c0-8abf-7d26-abf2-d54165236dbf",
+          "sourceType": "bufferView",
+          "byteLength": 165342,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2c0-8abf-7d26-abf2-d54165236dbf",
+          "sourceType": "bufferView",
+          "byteLength": 114771,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2c0-8abf-7d26-abf2-d54165236dbf"
+        }
+      ],
+      "provenanceModelId": "01a2d2c1-9c7b-7a93-af41-181623ae6b21",
+      "usage": "Replacement handheld flashlight skin."
+    },
+    {
+      "filename": "Relay04-tower.glb",
+      "byteSize": 1302232,
+      "sha256": "d2ecbeb16bb1e4ca71dc35322e6737db7c6b97b4c4d7261e3fee34ef19117923",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 25500,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2bb-2d8b-7c80-a3bb-a449327d4b38",
+          "sourceType": "bufferView",
+          "byteLength": 41723,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2bb-2d8b-7c80-a3bb-a449327d4b38",
+          "sourceType": "bufferView",
+          "byteLength": 141366,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2bb-2d8b-7c80-a3bb-a449327d4b38",
+          "sourceType": "bufferView",
+          "byteLength": 117122,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2bb-2d8b-7c80-a3bb-a449327d4b38"
+        }
+      ],
+      "provenanceModelId": "01a2d2bc-860d-72a1-817a-2493da4d1aa1",
+      "usage": "Distant exterior communications tower."
+    },
+    {
+      "filename": "Relay04-wall.glb",
+      "byteSize": 679444,
+      "sha256": "1970da424f9f84f1b360a5aecba07660d9bf9f9bb8fa325d789681c5b3bec058",
+      "counts": {
+        "nodes": 1,
+        "meshes": 1,
+        "materials": 1
+      },
+      "triangles": 9700,
+      "images": [
+        {
+          "index": 0,
+          "name": "NormalGL_01a2d2ba-671b-73e0-af7d-121084c6a687",
+          "sourceType": "bufferView",
+          "byteLength": 48026,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 1,
+          "name": "Color_01a2d2ba-671b-73e0-af7d-121084c6a687",
+          "sourceType": "bufferView",
+          "byteLength": 115612,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "index": 2,
+          "name": "ORM_01a2d2ba-671b-73e0-af7d-121084c6a687",
+          "sourceType": "bufferView",
+          "byteLength": 103700,
+          "mimeType": "image/jpeg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "namedNodes": [
+        {
+          "index": 0,
+          "name": "tripo_node_01a2d2ba-671b-73e0-af7d-121084c6a687"
+        }
+      ],
+      "provenanceModelId": "01a2d2bb-ce93-7dcb-a547-4102c45a75c8",
+      "usage": "Modular interior wall sections."
+    }
+  ]
+}

@@ -76,6 +76,7 @@ export function usePushToTalk(options: UsePushToTalkOptions) {
       },
       onEmpty: () => {
         recording.current = false;
+        recognition.current.abort();
         dispatch({ type: 'FAIL', message: 'No speech detected. Type a transmission instead.' });
       },
     });
@@ -96,8 +97,20 @@ export function usePushToTalk(options: UsePushToTalkOptions) {
   const stop = useCallback(() => {
     if (!recording.current) return;
     recording.current = false;
-    recognition.current.stop();
-    submission.current?.stop();
+    const currentRecognition = recognition.current;
+    const currentSubmission = submission.current;
+    if (currentRecognition.whenIdle) {
+      currentSubmission?.stop(async () => {
+        try {
+          await currentRecognition.whenIdle?.();
+        } finally {
+          if (currentSubmission === submission.current) currentRecognition.stop();
+        }
+      });
+    } else {
+      currentRecognition.stop();
+      currentSubmission?.stop();
+    }
   }, [submit]);
 
   startRef.current = start;

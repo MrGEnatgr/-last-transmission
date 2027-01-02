@@ -23,6 +23,10 @@ export class AdaptiveSpeechRecognitionProvider implements SpeechRecognitionProvi
     const generation = this.generation;
     this.starting = this.select().then((provider) => {
       if (generation !== this.generation) return;
+      if (!provider) {
+        callbacks.onError('Speech recognition is unavailable. Use the text transmission field.');
+        return;
+      }
       this.active = provider;
       const wrappedCallbacks: RecognitionCallbacks = provider === this.server
         ? {
@@ -38,6 +42,10 @@ export class AdaptiveSpeechRecognitionProvider implements SpeechRecognitionProvi
     }).finally(() => {
       if (generation === this.generation) this.starting = null;
     });
+  }
+
+  whenIdle(): Promise<void> {
+    return this.starting ?? Promise.resolve();
   }
 
   stop(): void {
@@ -58,8 +66,10 @@ export class AdaptiveSpeechRecognitionProvider implements SpeechRecognitionProvi
     this.active = null;
   }
 
-  private async select(): Promise<SpeechRecognitionProvider> {
-    if (Date.now() < this.serverDisabledUntil) return this.browser;
+  private async select(): Promise<SpeechRecognitionProvider | null> {
+    if (Date.now() < this.serverDisabledUntil) {
+      return this.browser.isSupported() ? this.browser : null;
+    }
     this.diagnosticsPromise ??= getAudioDiagnostics()
       .then((diagnostics) => diagnostics)
       .catch(() => null);
@@ -67,6 +77,7 @@ export class AdaptiveSpeechRecognitionProvider implements SpeechRecognitionProvi
     if (diagnostics?.mode === 'stepaudio' && diagnostics.capabilities.asr && this.server.isSupported()) {
       return this.server;
     }
-    return this.browser;
+    if (this.browser.isSupported()) return this.browser;
+    return this.server.isSupported() ? this.server : null;
   }
 }

@@ -825,6 +825,15 @@ kbd { min-width: 20px; padding: 2px 4px; border: 1px solid #3b4632; border-radiu
 .relay-start .relay-start-copy { max-width: 390px; margin: 18px auto; color: #aebba0; font-family: var(--mono); font-size: 11px; line-height: 1.7; letter-spacing: 0; }
 .relay-start button, .relay-pause button { min-width: 180px; margin: 8px 6px 0; padding: 11px 16px; border: 1px solid #647851; background: linear-gradient(180deg, #3d4b32, #202a1b); color: #c2d6ae; font-size: 9px; letter-spacing: 0.12em; cursor: pointer; }
 .relay-start button:hover, .relay-pause button:hover { border-color: #91aa76; color: #e0efd2; }
+.relay-logbook, .relay-decision, .relay-ending { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(620px, 90vw); max-height: 80vh; overflow: auto; padding: 28px; border: 1px solid #66543c; background: linear-gradient(180deg, rgba(31,29,22,.98), rgba(9,11,8,.99)); box-shadow: 0 30px 100px #000c; color: #b9ad8d; }
+.relay-logbook > span, .relay-decision > span, .relay-ending > span { color: #917b52; font-size: 8px; letter-spacing: .16em; }
+.relay-logbook h2, .relay-decision h2, .relay-ending h2 { margin: 12px 0 18px; color: #d6c8a5; font-family: var(--condensed); font-size: 28px; letter-spacing: .1em; }
+.relay-logbook p, .relay-decision p, .relay-ending p { color: #a99d80; font-family: var(--mono); font-size: 11px; line-height: 1.7; }
+.relay-logbook b { color: #d0b877; margin-right: 8px; }
+.relay-logbook button, .relay-decision button, .relay-ending button { margin: 8px 8px 0 0; padding: 10px 14px; border: 1px solid #766343; background: #2b281d; color: #d2c19a; font-size: 9px; letter-spacing: .1em; cursor: pointer; }
+.relay-logbook button:hover, .relay-decision button:hover, .relay-ending button:hover { border-color: #b1955d; color: #f0dfb4; }
+.relay-decision { border-color: #713e32; background: linear-gradient(180deg, rgba(41,22,18,.98), rgba(10,8,7,.99)); }
+.relay-decision h2, .relay-ending h2 { color: #d7a28d; }
 .relay-start small { display: block; margin-top: 16px; color: #65755a; font-size: 8px; line-height: 1.6; }
 .relay-pause { left: 50%; top: 50%; transform: translate(-50%,-50%); display: grid; gap: 10px; }
 .relay-pause h2 { margin: 0 0 8px; color: #cbd8bd; font-family: var(--condensed); font-size: 30px; letter-spacing: 0.12em; }

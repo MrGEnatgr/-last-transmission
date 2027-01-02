@@ -23,6 +23,10 @@ interface ActiveAudio extends QueuedAudio {
   profile: RadioProfile;
 }
 
+export function speechWatchdogDurationMs(text: string): number {
+  return Math.max(8_000, Math.min(60_000, 2_500 + text.length * 90));
+}
+
 export class RadioAudio {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -180,7 +184,7 @@ export class RadioAudio {
         onEnd: finish,
         onError: fail,
       });
-      this.speechWatchdog = window.setTimeout(finish, Math.min(8_000, 2_500 + text.length * 45));
+      this.speechWatchdog = window.setTimeout(finish, speechWatchdogDurationMs(text));
     }, 140);
   }
 
@@ -299,24 +303,24 @@ export class RadioAudio {
     source.start();
   }
 
-  playEquipment(kind: 'breaker' | 'phone' | 'lamp' | 'cassette'): void {
+  playEquipment(kind: 'breaker' | 'phone' | 'lamp' | 'cassette' | 'chair' | 'electrical'): void {
     const context = this.ensureContext();
     if (!context || !this.equipmentGain) return;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
-    oscillator.type = kind === 'phone' ? 'sine' : 'square';
-    const frequency = kind === 'breaker' ? 90 : kind === 'phone' ? 740 : kind === 'cassette' ? 220 : 180;
+    oscillator.type = kind === 'phone' || kind === 'chair' || kind === 'electrical' ? 'sawtooth' : 'square';
+    const frequency = kind === 'breaker' ? 90 : kind === 'phone' ? 740 : kind === 'cassette' ? 220 : kind === 'chair' ? 62 : kind === 'electrical' ? 120 : 180;
     oscillator.frequency.setValueAtTime(frequency, context.currentTime);
     oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, frequency * 0.45), context.currentTime + 0.12);
-    gain.gain.setValueAtTime(kind === 'breaker' ? 0.16 : 0.07, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + (kind === 'phone' ? 0.45 : 0.16));
+    gain.gain.setValueAtTime(kind === 'breaker' ? 0.16 : kind === 'chair' ? 0.1 : kind === 'electrical' ? 0.035 : 0.07, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + (kind === 'phone' ? 0.45 : kind === 'chair' ? 0.28 : kind === 'electrical' ? 0.7 : 0.16));
     oscillator.connect(gain).connect(this.equipmentGain);
     oscillator.onended = () => {
       oscillator.disconnect();
       gain.disconnect();
     };
     oscillator.start();
-    oscillator.stop(context.currentTime + (kind === 'phone' ? 0.5 : 0.18));
+    oscillator.stop(context.currentTime + (kind === 'phone' ? 0.5 : kind === 'chair' ? 0.3 : kind === 'electrical' ? 0.72 : 0.18));
   }
 
   playHorrorPulse(): void {

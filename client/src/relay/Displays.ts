@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RELAY_LAYOUT } from './layout.js';
 
-export type RelayPowerState = 'normal' | 'failed' | 'emergency' | 'restored';
+export type RelayPowerState = 'normal' | 'unstable' | 'brownout' | 'blackout' | 'emergency' | 'restored' | 'failed';
 
 export interface RelayDisplayState {
   power: RelayPowerState;
@@ -110,7 +110,7 @@ export class RelayDisplays {
     context.fillStyle = '#6f9360';
     context.font = '11px monospace';
     context.fillText('RELAY', offsetX + RELAY_LAYOUT.points.radio.x * scale + 10, offsetY + RELAY_LAYOUT.points.radio.z * scale + 4);
-    context.fillStyle = state.power === 'failed' ? '#b45c45' : '#7fa66a';
+    context.fillStyle = state.power === 'normal' || state.power === 'restored' ? '#7fa66a' : '#b45c45';
     context.fillText(`POWER ${state.power.toUpperCase()}`, 24, height - 28);
     context.fillText(`SHUTTER ${state.shutterOpen ? 'OPEN' : 'CLOSED'}`, 220, height - 28);
     scanlines(context, width, height);
@@ -142,9 +142,10 @@ export class RelayDisplays {
   private drawCctv(state: RelayDisplayState): void {
     const { context, canvas } = this.cctv;
     const { width, height } = canvas;
-    context.fillStyle = state.power === 'failed' ? '#050706' : '#0a100b';
+    const powered = state.power === 'normal' || state.power === 'restored';
+    context.fillStyle = powered ? '#0a100b' : '#050706';
     context.fillRect(0, 0, width, height);
-    if (state.power !== 'failed') {
+    if (powered) {
       context.strokeStyle = '#3d5236';
       context.lineWidth = 2;
       context.strokeRect(70, 50, 340, 200);
@@ -161,7 +162,7 @@ export class RelayDisplays {
     }
     context.fillStyle = '#6f9360';
     context.font = '12px monospace';
-    context.fillText(state.power === 'failed' ? 'CCTV // NO SIGNAL' : 'CCTV 02 // SPINE', 14, 22);
+    context.fillText(powered ? 'CCTV 02 // SPINE' : 'CCTV // NO SIGNAL', 14, 22);
     scanlines(context, width, height);
   }
 
