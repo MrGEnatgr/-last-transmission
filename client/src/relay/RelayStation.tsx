@@ -19,6 +19,9 @@ import { EncounterDirector } from './EncounterDirector.js';
 import type { EncounterSnapshot } from './EncounterDirector.js';
 import { PerformanceMonitor } from './PerformanceMonitor.js';
 import type { PerformanceSnapshot } from './PerformanceMonitor.js';
+import { HorrorDirector } from './HorrorDirector.js';
+import type { HorrorDirectorSnapshot, HorrorEncounterEvent } from './HorrorDirector.js';
+import { HorrorSignalTracker, isDirectionVisible } from './HorrorSignalTracker.js';
 import { RelayRadioPanel } from './RelayRadioPanel.js';
 import { useGameSession } from '../hooks/useGameSession.js';
 import { usePushToTalk } from '../voice/usePushToTalk.js';
@@ -63,6 +66,8 @@ declare global {
       scene: THREE.Scene;
       getState: () => RelayDebugState;
       getEncounter: () => EncounterSnapshot;
+      getHorror: () => HorrorDirectorSnapshot;
+      restoreHorror: (snapshot: HorrorDirectorSnapshot) => void;
       setView: (view: { x: number; z: number; yaw?: number; pitch?: number }) => void;
       lookAt: (x: number, y: number, z: number) => void;
       sit: () => void;
@@ -79,6 +84,8 @@ declare global {
 export function RelayStation({ benchmark = false }: RelayStationProps) {
   const session = useGameSession();
   const directorRef = useRef(new EncounterDirector());
+  const horrorDirectorRef = useRef(new HorrorDirector());
+  const horrorSignalTrackerRef = useRef(new HorrorSignalTracker());
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -101,6 +108,8 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
   const [operatorLog, setOperatorLog] = useState<readonly { id: string; text: string }[]>([]);
   const [workstation, setWorkstation] = useState(false);
   const [encounter, setEncounter] = useState<EncounterSnapshot>(directorRef.current.snapshot);
+  const [horror, setHorror] = useState<HorrorDirectorSnapshot>(horrorDirectorRef.current.snapshot());
+  const [lastHorrorEvent, setLastHorrorEvent] = useState<HorrorEncounterEvent | null>(null);
   const [localLine, setLocalLine] = useState<PublicTransmission | null>(null);
   const [localReceiving, setLocalReceiving] = useState(false);
   const [relayError, setRelayError] = useState<string | null>(null);
@@ -176,6 +185,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
 
   const submitTransmission = useCallback(async (text: string) => {
     await session.send(text);
+    horrorSignalTrackerRef.current.markTransmission();
     const phase = directorRef.current.snapshot.phase;
     if (sessionRef.current.selectedChannel === '02' && (phase === 'promise' || phase === 'promise-pending') && /\bpromise\b|\bi will\b|\bi'll\b|trust me/i.test(text)) {
       directorRef.current.confirmPromise(true);
@@ -317,6 +327,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     let audioAccumulator = 0;
     let breathElapsed = 0;
     let encounterAccumulator = 0;
+    let horrorAccumulator = 0;
     let previousPlayerState = playerMachineRef.current.state;
     const audioRaycaster = new THREE.Raycaster();
     const radioEmitter = new THREE.Vector3(0.62, 1.2, 0.57);
@@ -395,6 +406,16 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       setEncounter(directorRef.current.snapshot);
     };
 
+    const handleHorrorEvents = (events: HorrorEncounterEvent[]) => {
+      const radio = sessionRef.current.getRadioAudio();
+      for (const event of events) {
+        setLastHorrorEvent(event);
+        if (event.category === 'ambient') radio.playStatic(0.18);
+        else if (event.category === 'major') radio.playHorrorPulse();
+      }
+      if (events.length) setHorror(horrorDirectorRef.current.snapshot());
+    };
+
     sceneApiRef.current = {
       enterWorkstation,
       exitWorkstation,
@@ -406,6 +427,10 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         blockout.setBreakerOpen(false);
         setBreakerOpen(false);
         setLogbookOpen(false);
+        horrorDirectorRef.current.reset();
+        horrorSignalTrackerRef.current.reset();
+        setHorror(horrorDirectorRef.current.snapshot());
+        setLastHorrorEvent(null);
         airlockUnlocked = false;
         airlockOpen = false;
         displayState.power = 'normal';
@@ -490,6 +515,7 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           } else if (target) {
             if (!modalOpenRef.current || target.id === 'logbook') {
               setLastInteraction(target.label);
+              horrorSignalTrackerRef.current.markInspected(target.id);
               if (target.id === 'chair' || target.id === 'radio' || target.id === 'microphone' || target.id === 'keyboard') {
                 enterWorkstation();
               } else if (target.id === 'logbook') {
@@ -603,6 +629,50 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
       if (startedRef.current && !pausedRef.current) {
         directorRef.current.update(Math.min(rawDt, 0.5), controller.position, workstationRef.current);
         handleEncounterEvents();
+        const receiving = sessionRef.current.receiving || localReceivingRef.current;
+        const selectedSurvivor = sessionRef.current.state
+          ? Object.values(sessionRef.current.state.survivors).find((survivor) => survivor.channelId === sessionRef.current.selectedChannel)
+          : undefined;
+        const trust = selectedSurvivor?.cooperationLabel === 'trusting' ? 85
+          : selectedSurvivor?.cooperationLabel === 'cooperative' ? 65
+            : selectedSurvivor?.cooperationLabel === 'guarded' ? 40 : 20;
+        const stress = selectedSurvivor?.stressLabel === 'panicking' ? 95
+          : selectedSurvivor?.stressLabel === 'strained' ? 75
+            : selectedSurvivor?.stressLabel === 'uneasy' ? 50 : 20;
+        const priorTransmission = [...(sessionRef.current.state?.log ?? [])]
+          .reverse()
+          .find((entry) => entry.speaker === 'operator')?.text ?? '';
+        const horrorInput = {
+          phase: directorRef.current.snapshot.phase,
+          position: controller.position,
+          yaw: controller.yaw,
+          seated: playerMachine.state !== 'STANDING',
+          atWorkstation: workstationRef.current,
+          speed: controller.speed,
+          flashlight: flashlightRef.current,
+          electrical: displayState.power === 'failed' ? 'blackout' as const : displayState.power,
+          breakerOpen: breakerOpenRef.current,
+          doorVisible: isDirectionVisible(controller.position, { x: 0, z: 5.94 }, controller.yaw),
+          windowVisible: isDirectionVisible(controller.position, { x: 0, z: 0 }, controller.yaw),
+          chairVisible: isDirectionVisible(controller.position, { x: -0.9, z: 1.57 }, controller.yaw),
+          criticalDialogue: receiving,
+          radioReceiving: receiving,
+          trust,
+          stress,
+          priorTransmission,
+          paused: pausedRef.current,
+        };
+        horrorSignalTrackerRef.current.update(Math.min(rawDt, 0.5), horrorInput);
+        const horrorEvents = horrorDirectorRef.current.update(
+          Math.min(rawDt, 0.5),
+          horrorSignalTrackerRef.current.snapshot(horrorInput),
+        );
+        handleHorrorEvents(horrorEvents);
+        horrorAccumulator += dt;
+        if (horrorAccumulator >= 0.25) {
+          horrorAccumulator = 0;
+          setHorror(horrorDirectorRef.current.snapshot());
+        }
         encounterAccumulator += dt;
         if (encounterAccumulator >= 0.25) {
           encounterAccumulator = 0;
@@ -721,6 +791,11 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           power: displayState.power,
         }),
         getEncounter: () => directorRef.current.snapshot,
+        getHorror: () => horrorDirectorRef.current.snapshot(),
+        restoreHorror(snapshot) {
+          horrorDirectorRef.current.restore(snapshot);
+          setHorror(horrorDirectorRef.current.snapshot());
+        },
         setView(view) {
           if (playerMachine.state !== 'STANDING') return;
           controller.position = { x: view.x, z: view.z };
@@ -750,6 +825,10 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
         resetEncounter() {
           directorRef.current = new EncounterDirector();
           directorRef.current.start();
+          horrorDirectorRef.current.reset();
+          horrorSignalTrackerRef.current.reset();
+          setHorror(horrorDirectorRef.current.snapshot());
+          setLastHorrorEvent(null);
           displayState.power = 'normal';
           setLocalLine(null);
           setEncounter(directorRef.current.snapshot);
@@ -851,6 +930,10 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     if (!ready) return;
     directorRef.current = new EncounterDirector();
     directorRef.current.start();
+    horrorDirectorRef.current.reset();
+    horrorSignalTrackerRef.current.reset();
+    setHorror(horrorDirectorRef.current.snapshot());
+    setLastHorrorEvent(null);
     setEncounter(directorRef.current.snapshot);
     startedRef.current = true;
     pausedRef.current = false;
@@ -893,6 +976,10 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
     sceneApiRef.current?.reset();
     directorRef.current = new EncounterDirector();
     directorRef.current.start();
+    horrorDirectorRef.current.reset();
+    horrorSignalTrackerRef.current.reset();
+    setHorror(horrorDirectorRef.current.snapshot());
+    setLastHorrorEvent(null);
     setEncounter(directorRef.current.snapshot);
     await resume();
     sceneApiRef.current?.startBenchmark();
@@ -1058,6 +1145,14 @@ export function RelayStation({ benchmark = false }: RelayStationProps) {
           <small>1% LOW {stats.onePercentLowFps} FPS // P95 {stats.p95Ms} ms</small>
           <small>{stats.drawCalls} calls // {stats.triangles} tris // {stats.resolution} @ {stats.devicePixelRatio}x</small>
           <small>{stats.preset.toUpperCase()} // {stats.geometries} geometries // {stats.textures} textures</small>
+        </div>
+      )}
+      {import.meta.env.DEV && benchmark && (
+        <div className="relay-benchmark" data-horror-debug data-tension={horror.tension} data-active-horror={horror.activeEncounter ?? ''}>
+          <span>HORROR DIRECTOR // DEVELOPMENT</span>
+          <strong>TENSION {Math.round(horror.tension)} / 100</strong>
+          <small>ACTIVE {horror.activeEncounter?.toUpperCase() ?? 'NONE'} // RECOVERY {Math.ceil(horror.recoveryRemaining)}s</small>
+          <small>LAST {lastHorrorEvent?.id.toUpperCase() ?? 'NONE'} // ENCOUNTERS {Object.values(horror.counts).reduce((total, count) => total + (count ?? 0), 0)}</small>
         </div>
       )}
     </main>
