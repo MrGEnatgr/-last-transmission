@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AiResponse, PublicGameState, PublicTransmissionResult } from '@dead-air/shared';
+import type { AiResponse, EntityTransmissionResult, PublicGameState, PublicTransmissionResult } from '@dead-air/shared';
 import { createInitialState, toPublicGameState } from '@dead-air/shared';
 import { useGameSession } from './useGameSession.js';
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   restartSession: vi.fn(),
   applyRelayEvent: vi.fn(),
   transmit: vi.fn(),
+  transmitEntity: vi.fn(),
   getAudioDiagnostics: vi.fn(),
   reportAudioFallback: vi.fn(),
   synthesizeAudio: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock('../api/client.js', () => ({
   restartSession: mocks.restartSession,
   applyRelayEvent: mocks.applyRelayEvent,
   transmit: mocks.transmit,
+  transmitEntity: mocks.transmitEntity,
 }));
 
 vi.mock('../api/audio.js', () => ({
@@ -196,5 +198,42 @@ describe('useGameSession speech cancellation', () => {
     expect(mocks.radio.speak).toHaveBeenCalledTimes(2);
     expect(mocks.radio.speak.mock.calls[1]?.[0]).toBe(response.dialogue);
     expect(session.receiving).toBe(true);
+  });
+
+  it('routes Channel 05 through the entity API and speaks with the Vale identity', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    mocks.createSession.mockResolvedValue(openingState);
+    mocks.getSession.mockResolvedValue(openingState);
+    mocks.getAudioDiagnostics.mockResolvedValue(null);
+    const entityResult: Omit<EntityTransmissionResult, 'state'> & { state: PublicGameState } = {
+      state: { ...openingState, elapsedSeconds: 1 },
+      response: { dialogue: 'You are still there.', emotion: 'calm', intent: 'acknowledge', stage: 'contact' },
+      provider,
+      fallback: false,
+    };
+    mocks.transmitEntity.mockResolvedValue(entityResult);
+
+    let session!: ReturnType<typeof useGameSession>;
+    function Harness() {
+      session = useGameSession();
+      return null;
+    }
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root?.render(<Harness />));
+
+    await act(async () => {
+      expect(await session.powerOn()).toBe(true);
+    });
+    act(() => session.selectChannel('05'));
+    await act(async () => {
+      await session.send('Who is this?');
+    });
+
+    expect(mocks.transmit).not.toHaveBeenCalled();
+    expect(mocks.transmitEntity).toHaveBeenCalledWith(openingState.sessionId, { transcript: 'Who is this?' }, expect.any(AbortSignal));
+    expect(mocks.radio.speak).toHaveBeenLastCalledWith('You are still there.', 'vale', expect.any(Object));
+    expect(session.state?.elapsedSeconds).toBe(1);
   });
 });

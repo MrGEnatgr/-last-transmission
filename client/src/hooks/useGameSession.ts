@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActionResult, AudioDiagnostics, ChannelId, PublicGameState, PublicTransmission, SurvivorId } from '@dead-air/shared';
-import { applyRelayEvent, createSession, getSession, restartSession, transmit } from '../api/client.js';
+import { applyRelayEvent, createSession, getSession, restartSession, transmit, transmitEntity } from '../api/client.js';
 import { getAudioDiagnostics, reportAudioFallback, synthesizeAudio } from '../api/audio.js';
 import { RadioAudio } from '../audio/RadioAudio.js';
 import { OperationTracker } from './operationTracker.js';
@@ -188,6 +188,14 @@ export function useGameSession() {
     setError(null);
     try {
       getAudio().playRelayClick();
+      if (channelId === '05') {
+        const result = await transmitEntity(state.sessionId, { transcript }, operation.signal);
+        if (!isCurrent() || sessionIdRef.current !== state.sessionId) return;
+        setState(result.state);
+        setLastActionResult(null);
+        speak(result.response.dialogue, 'vale', {}, operation);
+        return;
+      }
       const result = await transmit(state.sessionId, {
         channelId,
         transcript,

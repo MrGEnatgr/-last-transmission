@@ -1,5 +1,6 @@
-import type { AiResponse, CharacterContext, ProviderInfo, RoomId } from '@dead-air/shared';
+import type { AiResponse, CharacterContext, EntityContext, EntityResponse, ProviderInfo, RoomId } from '@dead-air/shared';
 import type { AiGenerateOptions, AiProvider } from './types.js';
+import { createDeterministicEntityResponse } from './entity.js';
 
 const ROOM_PHRASES: Array<{ pattern: RegExp; room: RoomId }> = [
   { pattern: /generator|power room/i, room: 'generator' },
@@ -29,6 +30,20 @@ function response(overrides: Partial<AiResponse>): AiResponse {
 
 export class MockProvider implements AiProvider {
   readonly info: ProviderInfo = { mode: 'mock', model: null, label: 'MOCK ADAPTER — NOT STEP 5' };
+
+  async generateEntity(context: EntityContext, options: AiGenerateOptions = {}): Promise<EntityResponse> {
+    const startedAt = performance.now();
+    const result = createDeterministicEntityResponse(context);
+    options.onUsage?.({
+      inputTokens: 0,
+      outputTokens: 0,
+      estimatedCostCny: 0,
+      latencyMs: Math.round(performance.now() - startedAt),
+      attempts: 1,
+      costConfigured: false,
+    });
+    return result;
+  }
 
   async generate(context: CharacterContext, options: AiGenerateOptions = {}): Promise<AiResponse> {
     const startedAt = performance.now();

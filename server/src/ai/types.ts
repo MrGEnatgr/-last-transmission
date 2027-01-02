@@ -1,4 +1,4 @@
-import type { AiResponse, CharacterContext, ProviderInfo } from '@dead-air/shared';
+import type { AiResponse, CharacterContext, EntityContext, EntityResponse, ProviderInfo } from '@dead-air/shared';
 
 export interface AiProvider {
   readonly info: ProviderInfo;
@@ -6,6 +6,10 @@ export interface AiProvider {
     context: CharacterContext,
     options?: AiGenerateOptions,
   ): Promise<AiResponse>;
+  generateEntity?(
+    context: EntityContext,
+    options?: AiGenerateOptions,
+  ): Promise<EntityResponse>;
 }
 
 export interface AiUsage {

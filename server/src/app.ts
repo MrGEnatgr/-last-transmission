@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { AudioFallbackReportSchema, AudioGenRequestSchema, RelayEventSchema, SessionIdSchema, SessionOptionsSchema, TransmissionInputSchema, TtsRequestSchema, toPublicGameState } from '@dead-air/shared';
+import { AudioFallbackReportSchema, AudioGenRequestSchema, EntityTransmissionInputSchema, RelayEventSchema, SessionIdSchema, SessionOptionsSchema, TransmissionInputSchema, TtsRequestSchema, toPublicGameState } from '@dead-air/shared';
 import { ZodError } from 'zod';
 import type { AiProvider } from './ai/types.js';
 import { createAudioService } from './audio/index.js';
@@ -93,7 +93,7 @@ function sendAudio(response: ServerResponse, audio: Buffer, contentType: string,
 }
 
 function sessionIdFromPath(pathname: string): string | null {
-  const match = pathname.match(/^\/api\/session\/([^/]+)(?:\/(transmit|restart|fallback|relay-event))?$/);
+  const match = pathname.match(/^\/api\/session\/([^/]+)(?:\/(transmit|entity|restart|fallback|relay-event))?$/);
   if (!match) return null;
   const parsed = SessionIdSchema.safeParse(match[1]);
   return parsed.success ? parsed.data : null;
@@ -122,7 +122,7 @@ export function createApp(options: CreateAppOptions): Server {
 
       const rateGroup = request.method === 'POST' && url.pathname === '/api/session'
         ? 'session'
-        : request.method === 'POST' && /^\/api\/session\/[^/]+\/(transmit|relay-event)$/.test(url.pathname)
+        : request.method === 'POST' && /^\/api\/session\/[^/]+\/(transmit|entity|relay-event)$/.test(url.pathname)
           ? 'transmission'
           : request.method === 'POST' && /^\/api\/audio\/(tts|tts\/stream|asr|generate)$/.test(url.pathname)
             ? 'audio'
@@ -337,6 +337,16 @@ export function createApp(options: CreateAppOptions): Server {
           throw new ApiError(parsed.error.issues[0]?.message ?? 'Invalid transmission.', 400, 'invalid_transmission');
         }
         const result = await store.transmit(sessionId, parsed.data, requestSignal(request, response));
+        sendJson(response, 200, { ...result, state: toPublicGameState(result.state) });
+        return;
+      }
+
+      if (sessionId && request.method === 'POST' && url.pathname === `/api/session/${sessionId}/entity`) {
+        const parsed = EntityTransmissionInputSchema.safeParse(await readJson(request));
+        if (!parsed.success) {
+          throw new ApiError(parsed.error.issues[0]?.message ?? 'Invalid entity transmission.', 400, 'invalid_entity_transmission');
+        }
+        const result = await store.transmitEntity(sessionId, parsed.data, requestSignal(request, response));
         sendJson(response, 200, { ...result, state: toPublicGameState(result.state) });
         return;
       }

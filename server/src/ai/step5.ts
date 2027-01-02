@@ -1,7 +1,8 @@
 import { AiResponseSchema } from '@dead-air/shared';
-import type { AiResponse, CharacterContext, ProviderInfo } from '@dead-air/shared';
+import type { AiResponse, CharacterContext, EntityContext, EntityResponse, ProviderInfo } from '@dead-air/shared';
 import { buildMessages } from './prompt.js';
-import type { AiProvider } from './types.js';
+import { buildEntityMessages, validateEntityResponse } from './entity.js';
+import type { AiGenerateOptions, AiProvider } from './types.js';
 
 const RESPONSE_SCHEMA = {
   type: 'object',
@@ -51,6 +52,21 @@ const RESPONSE_SCHEMA = {
       additionalProperties: { type: 'integer', minimum: -10, maximum: 10 },
     },
     memory: { type: 'string', minLength: 1, maxLength: 240 },
+  },
+};
+
+const ENTITY_RESPONSE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['dialogue', 'emotion', 'intent', 'stage'],
+  properties: {
+    dialogue: { type: 'string', minLength: 1, maxLength: 600 },
+    emotion: {
+      type: 'string',
+      enum: ['calm', 'anxious', 'afraid', 'angry', 'frustrated', 'confused', 'relieved', 'guarded', 'unnerved'],
+    },
+    intent: { type: 'string', enum: ['acknowledge', 'echo', 'warn', 'question', 'refuse', 'wait'] },
+    stage: { type: 'string', enum: ['contact', 'echo', 'warning'] },
   },
 };
 
@@ -109,12 +125,23 @@ export class Step5Provider implements AiProvider {
   }
 
   async generate(context: CharacterContext, options: Parameters<AiProvider['generate']>[1] = {}): Promise<AiResponse> {
+    return this.generateWith((signal) => this.request(context, signal), options);
+  }
+
+  async generateEntity(context: EntityContext, options: AiGenerateOptions = {}): Promise<EntityResponse> {
+    return this.generateWith((signal) => this.requestEntity(context, signal), options);
+  }
+
+  private async generateWith<T>(
+    request: (signal?: AbortSignal) => Promise<{ response: T; inputTokens: number; outputTokens: number }>,
+    options: AiGenerateOptions,
+  ): Promise<T> {
     const startedAt = performance.now();
     let attempts = 0;
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       attempts = attempt;
       try {
-        const result = await this.request(context, options.signal);
+        const result = await request(options.signal);
         const latencyMs = Math.round(performance.now() - startedAt);
         options.onUsage?.({
           inputTokens: result.inputTokens,
@@ -148,6 +175,43 @@ export class Step5Provider implements AiProvider {
     context: CharacterContext,
     signal?: AbortSignal,
   ): Promise<{ response: AiResponse; inputTokens: number; outputTokens: number }> {
+    const result = await this.requestJson(buildMessages(context), RESPONSE_SCHEMA, 'dead_air_radio_response', signal);
+    const validated = AiResponseSchema.safeParse(result.content);
+    if (!validated.success) {
+      throw new AiProviderError('Step 5 returned a response outside the allowed contract.', {
+        retryable: true,
+        code: 'invalid_response',
+      });
+    }
+    return { response: validated.data, inputTokens: result.inputTokens, outputTokens: result.outputTokens };
+  }
+
+  private async requestEntity(
+    context: EntityContext,
+    signal?: AbortSignal,
+  ): Promise<{ response: EntityResponse; inputTokens: number; outputTokens: number }> {
+    const result = await this.requestJson(
+      buildEntityMessages(context),
+      ENTITY_RESPONSE_SCHEMA,
+      'dead_air_entity_response',
+      signal,
+    );
+    const validated = validateEntityResponse(context, result.content);
+    if (!validated) {
+      throw new AiProviderError('Step 5 returned an invalid Channel 05 entity response.', {
+        retryable: true,
+        code: 'invalid_response',
+      });
+    }
+    return { response: validated, inputTokens: result.inputTokens, outputTokens: result.outputTokens };
+  }
+
+  private async requestJson(
+    messages: Array<{ role: 'system' | 'user'; content: string }>,
+    schema: unknown,
+    schemaName: string,
+    signal?: AbortSignal,
+  ): Promise<{ content: unknown; inputTokens: number; outputTokens: number }> {
     const controller = new AbortController();
     const abortFromCaller = () => controller.abort(signal?.reason);
     signal?.addEventListener('abort', abortFromCaller, { once: true });
@@ -163,7 +227,7 @@ export class Step5Provider implements AiProvider {
         },
         body: JSON.stringify({
           model: this.model,
-          messages: buildMessages(context),
+          messages,
           temperature: 0.75,
           max_tokens: 700,
           stream: false,
@@ -171,9 +235,9 @@ export class Step5Provider implements AiProvider {
           response_format: {
             type: 'json_schema',
             json_schema: {
-              name: 'dead_air_radio_response',
+              name: schemaName,
               strict: true,
-              schema: RESPONSE_SCHEMA,
+              schema,
             },
           },
         }),
@@ -211,18 +275,10 @@ export class Step5Provider implements AiProvider {
         });
       }
 
-      const validated = AiResponseSchema.safeParse(parsed);
-      if (!validated.success) {
-        throw new AiProviderError('Step 5 returned a response outside the allowed contract.', {
-          retryable: true,
-          code: 'invalid_response',
-        });
-      }
-
       const inputTokens = payload.usage?.prompt_tokens;
       const outputTokens = payload.usage?.completion_tokens;
       return {
-        response: validated.data,
+        content: parsed,
         inputTokens: Number.isInteger(inputTokens) && Number(inputTokens) >= 0 ? Number(inputTokens) : 0,
         outputTokens: Number.isInteger(outputTokens) && Number(outputTokens) >= 0 ? Number(outputTokens) : 0,
       };

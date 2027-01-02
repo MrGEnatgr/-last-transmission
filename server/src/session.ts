@@ -3,10 +3,22 @@ import {
   advanceSimulation,
   applyResponse,
   applyRelayPowerRestored,
+  applyEntityExchange,
   createInitialState,
 } from '@dead-air/shared';
-import type { AiResponse, GameState, RelayEvent, SurvivorId, TransmissionInput, TransmissionResult } from '@dead-air/shared';
+import type {
+  AiResponse,
+  EntityResponse,
+  EntityTransmissionInput,
+  EntityTransmissionResult,
+  GameState,
+  RelayEvent,
+  SurvivorId,
+  TransmissionInput,
+  TransmissionResult,
+} from '@dead-air/shared';
 import type { InitialStateOptions } from '@dead-air/shared';
+import { buildEntityContext, createDeterministicEntityResponse, validateEntityResponse } from './ai/entity.js';
 import { buildCharacterContext } from './ai/prompt.js';
 import { AiProviderError } from './ai/step5.js';
 import type { AiProvider, AiUsage } from './ai/types.js';
@@ -21,6 +33,11 @@ interface CachedRequest {
   channelId: string;
   transcript: string;
   result: TransmissionResult;
+}
+
+interface CachedEntityRequest {
+  transcript: string;
+  result: EntityTransmissionResult;
 }
 
 export class SessionError extends Error {
@@ -47,6 +64,7 @@ interface SessionRecord {
   lastAdvancedAt: number;
   options: InitialStateOptions;
   requests: Map<string, CachedRequest>;
+  entityRequests: Map<string, CachedEntityRequest>;
   activeAudioRequests: number;
 }
 
@@ -72,6 +90,7 @@ export class SessionStore {
       lastAdvancedAt: Date.now(),
       options: { ...options },
       requests: new Map(),
+      entityRequests: new Map(),
       activeAudioRequests: 0,
     });
     return state;
@@ -107,11 +126,23 @@ export class SessionStore {
   }
 
   transmit(sessionId: string, input: TransmissionInput, signal?: AbortSignal): Promise<TransmissionResult> {
+    return this.enqueue(sessionId, () => this.transmitInternal(sessionId, input, signal));
+  }
+
+  transmitEntity(
+    sessionId: string,
+    input: EntityTransmissionInput,
+    signal?: AbortSignal,
+  ): Promise<EntityTransmissionResult> {
+    return this.enqueue(sessionId, () => this.transmitEntityInternal(sessionId, input, signal));
+  }
+
+  private enqueue<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
     const previous = this.queues.get(sessionId) ?? Promise.resolve();
-    const operation = previous
+    const result = previous
       .catch(() => undefined)
-      .then(() => this.transmitInternal(sessionId, input, signal));
-    const tail = operation.then(
+      .then(operation);
+    const tail = result.then(
       () => undefined,
       () => undefined,
     );
@@ -119,7 +150,7 @@ export class SessionStore {
     void tail.finally(() => {
       if (this.queues.get(sessionId) === tail) this.queues.delete(sessionId);
     });
-    return operation;
+    return result;
   }
 
   private async transmitInternal(
@@ -212,6 +243,105 @@ export class SessionStore {
       if (record.requests.size > 100) {
         const oldest = record.requests.keys().next().value;
         if (oldest) record.requests.delete(oldest);
+      }
+    }
+    return result;
+  }
+
+  private async transmitEntityInternal(
+    sessionId: string,
+    input: EntityTransmissionInput,
+    signal?: AbortSignal,
+  ): Promise<EntityTransmissionResult> {
+    const record = this.sessions.get(sessionId);
+    if (!record) throw new SessionError('Session not found.');
+    signal?.throwIfAborted();
+    if (input.requestId) {
+      const cached = record.entityRequests.get(input.requestId);
+      if (cached) {
+        if (cached.transcript !== input.transcript) {
+          throw new SessionError('Request ID was already used for a different entity transmission.', 409);
+        }
+        return cached.result;
+      }
+    }
+    const maxRequests = this.storeOptions.maxRequestsPerSession ?? 100;
+    if (record.state.usage.requests >= maxRequests) {
+      throw new SessionError('Session request limit reached.', 429);
+    }
+    this.advance(record);
+    if (record.state.ending) throw new SessionError('Incident is already complete.', 409);
+    if (!record.state.flags.fifthSignal || !record.state.survivors.vale.radioConnected) {
+      throw new SessionError('Channel 05 is not yet receiving.', 409);
+    }
+
+    const context = buildEntityContext(record.state, input.transcript);
+    const startedAt = performance.now();
+    let reportedUsage: AiUsage | null = null;
+    let response: EntityResponse;
+    let fallback = false;
+    let failed = false;
+    record.state.usage.requests += 1;
+    try {
+      if (!this.provider.generateEntity) {
+        response = createDeterministicEntityResponse(context);
+        fallback = true;
+      } else {
+        const generation = this.provider.generateEntity(context, {
+          signal,
+          onUsage: (usage) => {
+            reportedUsage = usage;
+          },
+        });
+        const output = signal
+          ? await new Promise<EntityResponse>((resolve, reject) => {
+              const onAbort = () => reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
+              signal.addEventListener('abort', onAbort, { once: true });
+              generation.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+            })
+          : await generation;
+        const validated = validateEntityResponse(context, output);
+        if (!validated) {
+          throw new AiProviderError('Channel 05 provider returned an invalid entity response.', {
+            retryable: true,
+            code: 'invalid_response',
+          });
+        }
+        response = validated;
+      }
+    } catch {
+      const cancelled = Boolean(signal?.aborted);
+      this.recordAiUsage(record, reportedUsage, Math.round(performance.now() - startedAt), !cancelled);
+      if (cancelled) throw signal?.reason ?? new DOMException('The operation was aborted.', 'AbortError');
+      failed = true;
+      fallback = true;
+      response = createDeterministicEntityResponse(context);
+    }
+
+    if (!failed) {
+      this.recordAiUsage(record, reportedUsage, Math.round(performance.now() - startedAt), false);
+    }
+    if (fallback) record.state.usage.fallbacks += 1;
+    signal?.throwIfAborted();
+    if (this.sessions.get(sessionId) !== record) {
+      throw new SessionError('Session restarted during entity transmission.', 409);
+    }
+    this.advance(record);
+    if (record.state.ending) throw new SessionError('Incident completed while the entity transmission was in flight.', 409);
+    record.state = applyEntityExchange(record.state, input.transcript, response);
+    record.lastAdvancedAt = Date.now();
+
+    const result: EntityTransmissionResult = {
+      state: record.state,
+      response,
+      provider: this.provider.info,
+      fallback,
+    };
+    if (input.requestId) {
+      record.entityRequests.set(input.requestId, { transcript: input.transcript, result });
+      if (record.entityRequests.size > 100) {
+        const oldest = record.entityRequests.keys().next().value;
+        if (oldest) record.entityRequests.delete(oldest);
       }
     }
     return result;

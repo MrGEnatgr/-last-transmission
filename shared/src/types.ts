@@ -1,6 +1,6 @@
-import type { AiResponse, ChannelId, GameAction, ProviderInfo, SurvivorId } from './schemas.js';
+import type { AiResponse, ChannelId, EntityResponse, EntityStage, GameAction, ProviderInfo, SurvivorId } from './schemas.js';
 
-export type { AiResponse, ChannelId, GameAction, ProviderInfo, SurvivorId } from './schemas.js';
+export type { AiResponse, ChannelId, EntityResponse, EntityStage, GameAction, ProviderInfo, SurvivorId } from './schemas.js';
 
 export type RoomId =
   | 'communications'
@@ -222,7 +222,7 @@ export interface Transmission {
   survivorId: SurvivorId | null;
   text: string;
   emotion: AiResponse['emotion'] | null;
-  intent: AiResponse['intent'] | null;
+  intent: AiResponse['intent'] | EntityResponse['intent'] | null;
   timestamp: number;
 }
 
@@ -284,6 +284,13 @@ export interface TransmissionResult {
   provider: ProviderInfo;
 }
 
+export interface EntityTransmissionResult {
+  state: GameState;
+  response: EntityResponse;
+  provider: ProviderInfo;
+  fallback: boolean;
+}
+
 export type PublicTransmissionResult = Omit<TransmissionResult, 'state'> & {
   state: PublicGameState;
 };
@@ -334,6 +341,24 @@ export interface CharacterContext {
     narrativeStage: NarrativeStage;
     act: GameState['act'];
     recentEvents: SimulationEvent[];
+  };
+  latestPlayerTransmission: string;
+}
+
+export interface EntityContext {
+  sessionId: string;
+  entity: {
+    id: 'vale';
+    name: string;
+    channelId: '05';
+    status: 'deceased';
+    personality: string;
+    speakingStyle: string;
+  };
+  stage: EntityStage;
+  knowledge: {
+    operatorPhrases: string[];
+    confirmedEvents: SimulationEvent[];
   };
   latestPlayerTransmission: string;
 }

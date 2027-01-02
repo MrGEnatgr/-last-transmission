@@ -29,3 +29,4 @@ export function createAiProvider(env: NodeJS.ProcessEnv = process.env): AiProvid
 export * from './mock.js';
 export * from './step5.js';
 export * from './types.js';
+export * from './entity.js';

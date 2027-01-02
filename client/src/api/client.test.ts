@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PublicGameState, PublicTransmissionResult } from '@dead-air/shared';
-import { createSession, getSession, restartSession, transmit } from './client.js';
+import type { EntityTransmissionResult, PublicGameState, PublicTransmissionResult } from '@dead-air/shared';
+import { createSession, getSession, restartSession, transmit, transmitEntity } from './client.js';
 
 const state = {
   sessionId: '11111111-1111-4111-8111-111111111111',
@@ -48,6 +48,22 @@ describe('API client', () => {
       transcript: 'Go to the generator.',
       requestId: expect.any(String),
     });
+  });
+
+  it('routes Channel 05 transcripts through the entity endpoint', async () => {
+    const result: Omit<EntityTransmissionResult, 'state'> & { state: PublicGameState } = {
+      state,
+      response: { dialogue: 'You said: "keep this channel open."', emotion: 'guarded', intent: 'echo', stage: 'echo' },
+      provider: { mode: 'mock', model: null, label: 'MOCK ADAPTER — NOT STEP 5' },
+      fallback: false,
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(result)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(transmitEntity(state.sessionId, { transcript: 'Who is this?', requestId: 'entity-1' })).resolves.toEqual(result);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`/api/session/${state.sessionId}/entity`);
+    expect(JSON.parse(String(init?.body))).toEqual({ transcript: 'Who is this?', requestId: 'entity-1' });
   });
 
   it('surfaces server failures without inventing a response', async () => {

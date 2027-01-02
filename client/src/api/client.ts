@@ -1,4 +1,4 @@
-import type { PublicGameState, PublicTransmissionResult, RelayEvent, SessionOptions, TransmissionInput } from '@dead-air/shared';
+import type { EntityTransmissionInput, EntityTransmissionResult, PublicGameState, PublicTransmissionResult, RelayEvent, SessionOptions, TransmissionInput } from '@dead-air/shared';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -61,6 +61,18 @@ export async function transmit(
   signal?: AbortSignal,
 ): Promise<PublicTransmissionResult> {
   return request<PublicTransmissionResult>(`/api/session/${sessionId}/transmit`, {
+    method: 'POST',
+    body: JSON.stringify({ ...input, requestId: input.requestId ?? globalThis.crypto.randomUUID() }),
+    signal,
+  });
+}
+
+export async function transmitEntity(
+  sessionId: string,
+  input: EntityTransmissionInput,
+  signal?: AbortSignal,
+): Promise<Omit<EntityTransmissionResult, 'state'> & { state: PublicGameState }> {
+  return request<Omit<EntityTransmissionResult, 'state'> & { state: PublicGameState }>(`/api/session/${sessionId}/entity`, {
     method: 'POST',
     body: JSON.stringify({ ...input, requestId: input.requestId ?? globalThis.crypto.randomUUID() }),
     signal,

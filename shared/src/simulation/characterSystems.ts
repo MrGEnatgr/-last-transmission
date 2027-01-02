@@ -6,6 +6,7 @@ import type {
 } from '../types.js';
 
 export const MAX_STRUCTURED_MEMORIES = 40;
+export const SHAREABLE_MEMORY_KINDS: readonly MemoryKind[] = ['fact', 'belief', 'witnessed', 'learned'];
 
 export type NewCharacterMemory = Omit<CharacterMemory, 'id' | 'timestamp'>;
 
@@ -91,6 +92,7 @@ export function shareMemory(
   if (!from.location || from.location !== to.location || from.movement || to.movement) return false;
   const original = from.memoryEntries.find((memory) => memory.id === memoryId);
   if (!original) return false;
+  if (!SHAREABLE_MEMORY_KINDS.includes(original.kind)) return false;
 
   addCharacterMemory(state, toId, {
     kind: 'learned',

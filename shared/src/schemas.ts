@@ -67,6 +67,13 @@ export const TransmissionInputSchema = z
   })
   .strict();
 
+export const EntityTransmissionInputSchema = z
+  .object({
+    transcript: z.string().trim().min(1, 'Transcript cannot be empty.').max(500, 'Transcript is too long.'),
+    requestId: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict();
+
 export const AudioFallbackReportSchema = z
   .object({
     operation: z.enum(['asr', 'tts']),
@@ -147,6 +154,27 @@ export const AiResponseSchema = z
   })
   .strict();
 
+export const EntityStageSchema = z.enum(['contact', 'echo', 'warning']);
+
+export const EntityResponseSchema = z
+  .object({
+    dialogue: z.string().trim().min(1).max(600),
+    emotion: z.enum([
+      'calm',
+      'anxious',
+      'afraid',
+      'angry',
+      'frustrated',
+      'confused',
+      'relieved',
+      'guarded',
+      'unnerved',
+    ]),
+    intent: z.enum(['acknowledge', 'echo', 'warn', 'question', 'refuse', 'wait']),
+    stage: EntityStageSchema,
+  })
+  .strict();
+
 export const ProviderInfoSchema = z
   .object({
     mode: z.enum(['step5', 'mock']),
@@ -162,7 +190,10 @@ export type RelayEvent = z.infer<typeof RelayEventSchema>;
 export type TtsRequest = z.infer<typeof TtsRequestSchema>;
 export type AudioGenRequest = z.infer<typeof AudioGenRequestSchema>;
 export type TransmissionInput = z.infer<typeof TransmissionInputSchema>;
+export type EntityTransmissionInput = z.infer<typeof EntityTransmissionInputSchema>;
 export type AudioFallbackReport = z.infer<typeof AudioFallbackReportSchema>;
 export type GameAction = z.infer<typeof ActionSchema>;
 export type AiResponse = z.infer<typeof AiResponseSchema>;
+export type EntityStage = z.infer<typeof EntityStageSchema>;
+export type EntityResponse = z.infer<typeof EntityResponseSchema>;
 export type ProviderInfo = z.infer<typeof ProviderInfoSchema>;

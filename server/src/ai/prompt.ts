@@ -1,5 +1,6 @@
 import {
   CHARACTER_DEFINITIONS,
+  filterVisibleSimulationEvents,
   getAdjacentRooms,
   getRoomDefinition,
 } from '@dead-air/shared';
@@ -169,7 +170,9 @@ export function buildCharacterContext(
       roomHazards: adjacentRooms.map((roomId) => `${getRoomDefinition(roomId).name}: ${state.rooms[roomId].hazard}`),
       narrativeStage: state.narrativeStage,
       act: state.act,
-      recentEvents: state.events.slice(-5).map((event) => ({ ...event, characters: [...event.characters] })),
+      recentEvents: filterVisibleSimulationEvents(state.events, survivorId)
+        .slice(-5)
+        .map((event) => ({ ...event, characters: [...event.characters] })),
     },
     latestPlayerTransmission,
   };
